@@ -5,15 +5,21 @@ denominators, through to mixed numbers and word problems, taught the way a good
 5th grade teacher would — predict the answer first, build the concept with a
 picture, then practice with feedback.
 
-Built to be dropped into a Claude Cowork project.
+Built to be dropped into a Claude Cowork project. Two ways to use it:
+
+- **As a tutor, in Cowork** — the intended setup. See below.
+- **As standalone practice pages, with no tutor at all** — double-click any
+  file in `helpers/` and it works offline, on its own. See "Using the helpers
+  on their own."
 
 ## What's here
 
 ```
-README.md          this file
-CLAUDE.md          scope note — narrows the parent engineering standards
-instructions.md    paste into Cowork's Instructions panel
-progress-log.md    session-to-session memory; starts empty
+README.md               this file
+CLAUDE.md                scope note — narrows the parent engineering standards
+instructions.md          paste into Cowork's Instructions panel
+progress-log.example.md  template for session-to-session memory — copy it,
+                         don't edit it in place (see setup step 4)
 
 skills/fraction-tutor/
   SKILL.md                     the teaching method
@@ -37,19 +43,31 @@ tests/                         Playwright browser tests — dev tooling only,
                                and none of it goes to Madison.
 ```
 
+`progress-log.md` itself is **not in this repo** — it's gitignored on purpose,
+because once it's in real use it fills up with a real kid's name and session
+history, which doesn't belong in git history on a public repo. Create your own
+local copy from the template (setup step 4 below) and it'll stay untracked.
+
 ## Setting it up in Cowork
 
 1. **Turn on Code execution and file creation** in Cowork settings. Skills and
    file access both need it.
 2. **Create a project** called Fraction Lab.
 3. **Paste `instructions.md`** (everything below its horizontal rule) into the
-   project's Instructions panel. Nothing to edit — Madison's name is already in
-   it.
-4. **Upload the project files**: `progress-log.md` and the whole `helpers/`
+   project's Instructions panel. It ships written for a student named
+   Madison — if that's not who you're setting this up for, replace her name
+   and details in the "Who this is for" section (and the one other mention,
+   under "About the progress log") before pasting.
+4. **Create your progress log.** Copy `progress-log.example.md` to
+   `progress-log.md` in the project root and fill in the student's name at the
+   top. This file is how the tutor remembers where the student left off
+   between sessions — it starts empty and the tutor appends to it after each
+   one.
+5. **Upload the project files**: your new `progress-log.md` and the whole
+   `helpers/` folder.
+6. **Add the skill**: `skills/fraction-tutor/`, including its `references/`
    folder.
-5. **Add the skill**: `skills/fraction-tutor/`, including its `references/`
-   folder.
-6. **Test the handoff before she uses it.** Ask the tutor to open
+7. **Test the handoff before she uses it.** Ask the tutor to open
    `ribbons.html`, and find out how Cowork actually hands you the file — a
    clickable link, a download, or an inline preview. If a URL fragment like
    `#a=2/5&b=1/3` survives, the tutor can point her straight at a specific
