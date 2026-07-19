@@ -12,6 +12,90 @@ a human can, not to be shipped. If you're touching `tests/`, the "no
 dependencies" rule above doesn't apply there — see `tests/README.md`. If
 you're touching anything else, it still does.
 
+## Commands
+
+There is no build and no lint — the product is plain HTML/CSS/JS files, opened
+directly in a browser. The only commands you'll run:
+
+```
+python3.11 helpers/check_helpers.py       # after any edit to helpers/
+```
+
+Verifies every `helpers/*.html` still contains the canonical blocks from
+`helpers/DESIGN.md` verbatim, has no external dependencies (`@import`,
+`http(s)://`), and keeps its accessibility guarantees (viewport meta,
+`:focus-visible`, `aria-live`, `prefers-reduced-motion`, etc). Exits non-zero
+on drift. Should print `ok` for all four helpers.
+
+```
+cd tests && npm install && npx playwright install chromium   # one-time setup
+cd tests && npx playwright test                              # full suite
+cd tests && npx playwright test ribbons.spec.js               # one file
+cd tests && npx playwright test -g "common denominator"       # by name
+cd tests && npx playwright test --headed                      # watch it run
+```
+
+Run this whenever a change affects *behavior* — a button now requires
+something first, a message's wording changed, what counts as correct changed —
+not just appearance. `check_helpers.py` only catches drift from the design
+system; it has no idea whether the common-denominator gate still rejects bad
+input. This is dev-only tooling with its own `package.json` in `tests/`; see
+`tests/README.md`. Nothing in `helpers/` depends on it.
+
+## Architecture
+
+**Two audiences, two trust levels.** `helpers/`, `skills/`, and the root
+markdown files are the product — everything that reaches Madison, held to the
+"self-contained, offline-safe" bar below. `tests/` is dev tooling for whoever
+maintains this repo and is exempt from that bar (it's an npm project).
+
+**The design system is duplicated by design, and the duplication is verified,
+not just hoped for.** `helpers/DESIGN.md` holds canonical `<style>`/`<script>`
+blocks (the `:root` palette, base CSS, the `selectOnFocus` input-handling
+pattern, the mascot SVG) wrapped in `<!-- CANONICAL: ... --> ... <!-- END
+CANONICAL -->` markers. Each of the four helpers copies those blocks in
+verbatim at edit time — there's no shared stylesheet, because a helper must
+survive being emailed as a single file or opened from a USB stick.
+`check_helpers.py` extracts the canonical blocks from `DESIGN.md` by regex and
+asserts (whitespace-normalized) that each helper still contains them
+unmodified. If you change something in `DESIGN.md`'s canonical blocks, you
+must propagate that change into all four helpers by hand, then run the
+validator to confirm you got it everywhere.
+
+**The four helpers cover six teaching stages** (see the table in
+`skills/fraction-tutor/SKILL.md`): `equivalence-machine.html` (renaming and
+simplifying), `benchmark-line.html` (estimating), `ribbons.html` (adding and
+subtracting, like or unlike denominators — the main one), and
+`regroup-blocks.html` (mixed numbers and borrowing). `ribbons.html`'s
+common-denominator gate and answer-checking lockout are unique to that helper,
+not part of any DESIGN.md canonical block.
+
+**Every helper takes an optional URL hash fragment** as its interface to a
+tutor — e.g. `ribbons.html#a=2/5&b=1/3&op=-`, or `#story=<sentence>` for a word
+problem with the boxes left blank (see "Hash convention" in `DESIGN.md`). A
+hash present means tutor mode: self-scoring, the random-problem generator, and
+any button that would reveal worked steps all hide themselves. No hash means
+standalone mode, for opening the file directly with no tutor around. Hash
+(not query string) because `location.hash` is reliable on `file://` URLs and
+`location.search` isn't. Every helper also has a manual setter that does the
+same job as the hash, since there's no guarantee a fragment survives however
+Cowork hands the file over.
+
+**How a Cowork session actually assembles**, spanning several files that don't
+reference each other directly: `instructions.md` (standing rules, pasted into
+Cowork's Instructions panel) points at `skills/fraction-tutor/SKILL.md` (the
+teaching method and the helper map — which file to open for which moment, and
+the exact button labels to say out loud) and at `progress-log.md` (YAML
+frontmatter holding stage/rung/streak/misconceptions, read at the start of
+every session and appended to at the end). `progress-log.md` itself is
+gitignored — see `progress-log.example.md` for the template — because a live
+one accumulates a real kid's name and session history. `SKILL.md` in turn
+references `skills/fraction-tutor/references/problem-bank.md` (vetted
+problems per difficulty rung) and `dialogue-examples.md` (worked transcripts).
+None of this is enforced by code; it's a contract between markdown files that
+`check_helpers.py` cannot see, which is why "Documentation Synchronization" is
+called out as a rule that still applies here.
+
 ## Scope note for the parent standards
 
 `/Users/ryangross/code/CLAUDE.md` applies to this directory as a parent file.
@@ -55,12 +139,8 @@ worth protecting.
   stick, or emailed to a grandparent.
 - **Read `helpers/DESIGN.md` before creating or editing any helper**, and copy
   the canonical blocks verbatim. Never hand-author a color.
-- **Run `python3.11 helpers/check_helpers.py` after touching any helper.** It
-  must exit 0.
-- **If you changed what a helper *does*, not just how it looks, also run the
-  Playwright suite in `tests/`** (`npx playwright test`). `check_helpers.py`
-  only checks the design system hasn't drifted; it can't tell you the common
-  denominator gate stopped rejecting bad input.
+- **Run the validator after touching any helper, and the Playwright suite if
+  the change affects behavior, not just appearance.** See Commands above.
 - **Nothing on screen may give away an answer the tutor is about to ask for.**
   This has bitten once already: the original seed's hint button printed the
   fully worked steps, leaving a single addition. Check for it.
