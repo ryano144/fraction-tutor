@@ -1,0 +1,862 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark Line</title>
+<style>
+:root{
+  /* surfaces */
+  --cream:#FAF3E9;
+  --paper:#FFFDF8;
+  --line:#E4D8C4;
+
+  /* structure + text */
+  --plum:#3D2242;
+  --ink:#2A1D2E;
+
+  /* semantic fills — blocks only, never text (see contrast ledger) */
+  --honey:#E7A93F;        /* fraction A */
+  --honey-dim:#F3D9A3;    /* fraction A, muted / hint panels */
+  --sage:#6E9B7A;         /* fraction B */
+  --sage-dim:#CFE3D6;     /* fraction B, muted / secondary buttons */
+  --coral:#E2634F;        /* mismatch / error — never a fraction */
+  --total:#B9A7C4;        /* a combined sum bar (see color contract) */
+
+  /* text-safe variants — use these whenever the color carries words */
+  --sage-text:#47705A;
+  --coral-text:#B23A28;
+
+  /* mascot — deliberately outside the semantic set */
+  --octo:#9B6A93;
+  --octo-dim:#E3CFE0;
+
+  /* type */
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN',
+                  'Segoe UI Variable Display', system-ui, sans-serif;
+  --font-body:    system-ui, -apple-system, 'Segoe UI', Roboto,
+                  'Helvetica Neue', sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono',
+                  'Segoe UI Mono', Consolas, monospace;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  background:var(--cream);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:17px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+.app{ max-width:760px; margin:0 auto; padding:32px 20px 80px; }
+
+h1{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(28px,5vw,40px);
+  color:var(--plum);
+  margin:6px 0 8px;
+}
+
+.card{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:26px 24px;
+  margin-bottom:22px;
+  box-shadow:0 2px 0 var(--line);
+}
+
+.card h2{
+  font-family:var(--font-display);
+  font-size:20px;
+  color:var(--plum);
+  margin:0 0 6px;
+}
+
+.card .sub{ font-size:15px; opacity:0.75; margin:0 0 18px; }
+
+/* ---- ribbon model ---- */
+.ribbon-row{ display:flex; align-items:center; gap:14px; margin:14px 0; }
+
+.ribbon-label{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:15px;
+  width:56px;
+  text-align:right;
+  flex-shrink:0;
+}
+
+.ribbon{
+  flex:1;
+  display:flex;
+  height:38px;
+  border-radius:8px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+  background:var(--paper);
+}
+
+.segment{
+  flex:1 1 0;
+  border-right:2px solid var(--plum);
+  transition:background-color 0.4s ease;
+}
+.segment:last-child{ border-right:none; }
+.segment.fill-a{ background:var(--honey); }
+.segment.fill-b{ background:var(--sage); }
+.segment.fill-total{ background:var(--total); }
+.segment.empty{ background:var(--paper); }
+.segment.mismatch{ background:var(--coral); }
+
+/* ---- buttons ---- */
+button{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:16px;
+  border:none;
+  border-radius:10px;
+  padding:13px 20px;
+  min-height:44px;
+  cursor:pointer;
+  transition:transform 0.15s ease, box-shadow 0.15s ease;
+}
+button:active{ transform:translateY(1px); }
+button:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.btn-primary{ background:var(--plum); color:var(--cream); }
+.btn-primary:hover{ box-shadow:0 3px 0 var(--ink); transform:translateY(-1px); }
+.btn-secondary{ background:var(--sage-dim); color:var(--plum); }
+.btn-secondary:hover{ box-shadow:0 3px 0 var(--sage); transform:translateY(-1px); }
+.btn-ghost{ background:transparent; color:var(--plum); text-decoration:underline; padding:13px 6px; }
+
+button[disabled]{ opacity:0.45; cursor:default; }
+button[disabled]:hover{ box-shadow:none; transform:none; }
+
+/* ---- inputs ---- */
+input[type="text"]{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  border:2px solid var(--plum);
+  border-radius:10px;
+  background:var(--paper);
+  color:var(--ink);
+  text-align:center;
+}
+input[type="text"]:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+/* ---- feedback ---- */
+.feedback{ min-height:28px; text-align:center; font-weight:700; font-size:16px; }
+.feedback.correct{ color:var(--sage-text); }
+.feedback.wrong{   color:var(--coral-text); }
+.feedback.partial{ color:var(--plum); }
+
+footer{ text-align:center; font-size:13px; opacity:0.7; margin-top:10px; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    transition-duration:0.01ms !important;
+    animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important;
+  }
+  button:hover, button:active{ transform:none; }
+}
+
+@media (max-width:480px){
+  .ribbon-label{ width:44px; font-size:14px; }
+}
+
+/* ---- mascot ---- */
+.mascot{ display:block; margin:0 auto 4px; }
+.mascot .octo-eyes-happy{ display:none; }
+.mascot .octo-pupil{ transition:transform 0.3s ease; }
+
+.mascot.is-thinking .octo-pupil{ transform:translate(2px,-3px); }
+
+.mascot.is-celebrating .octo-eyes-open{ display:none; }
+.mascot.is-celebrating .octo-eyes-happy{ display:block; }
+
+.octo-arm{ transition:stroke 0.3s ease; }
+.octo-arm.is-held{ stroke:var(--honey); }
+
+@media (prefers-reduced-motion: no-preference){
+  .mascot.is-celebrating .octo-arms{
+    animation:octo-wiggle 0.5s ease-in-out 2;
+    transform-origin:60px 50px;
+  }
+  @keyframes octo-wiggle{
+    0%,100%{ transform:rotate(0deg); }
+    25%{ transform:rotate(-4deg); }
+    75%{ transform:rotate(4deg); }
+  }
+}
+
+/* ---- unique to this helper ---- */
+header{ text-align:center; margin-bottom:32px; }
+
+header .eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--sage-text);
+  font-weight:700;
+}
+
+header p{ max-width:500px; margin:0 auto; opacity:0.8; }
+
+.banner{
+  background:var(--honey-dim);
+  border-radius:12px;
+  padding:12px 16px;
+  margin-bottom:22px;
+  font-size:15px;
+  color:var(--ink);
+  text-align:center;
+}
+
+.target{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:clamp(30px,6vw,42px);
+  font-weight:700;
+  color:var(--plum);
+  text-align:center;
+  margin:4px 0 22px;
+}
+
+/* the number line */
+.line-area{ position:relative; padding:34px 0 6px; }
+
+.zones{
+  display:flex;
+  height:26px;
+  border-radius:6px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+}
+.zone{ height:100%; }
+.zone.near-zero{ flex:0 0 25%; background:var(--paper); }
+.zone.near-half{ flex:0 0 50%; background:var(--sage-dim); }
+.zone.near-one{  flex:0 0 25%; background:var(--paper); }
+
+.ticks{ position:relative; height:30px; margin-top:2px; }
+.tick{
+  position:absolute;
+  transform:translateX(-50%);
+  text-align:center;
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:14px;
+  color:var(--plum);
+}
+.tick::before{
+  content:"";
+  display:block;
+  width:2px;
+  height:9px;
+  background:var(--plum);
+  margin:0 auto 3px;
+}
+
+/* the true-position pin, revealed on check */
+.truth{
+  position:absolute;
+  top:20px;
+  height:46px;
+  width:3px;
+  background:var(--coral);
+  transform:translateX(-50%);
+  transition:left 0.45s ease, opacity 0.3s ease;
+  opacity:0;
+  pointer-events:none;
+}
+.truth::after{
+  content:"";
+  position:absolute;
+  left:-5px; top:-6px;
+  width:13px; height:13px;
+  border-radius:50%;
+  background:var(--coral);
+}
+.truth.show{ opacity:1; }
+
+.truth-label{
+  position:absolute;
+  top:0;
+  transform:translateX(-50%);
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:14px;
+  color:var(--coral-text);
+  white-space:nowrap;
+  transition:left 0.45s ease, opacity 0.3s ease;
+  opacity:0;
+}
+.truth-label.show{ opacity:1; }
+
+/* the guess slider, overlaid on the line */
+.guess{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  background:transparent;
+  margin:0;
+  padding:0;
+  display:block;
+  height:44px;
+  cursor:pointer;
+}
+.guess:focus{ outline:none; }
+.guess::-webkit-slider-runnable-track{ height:44px; background:transparent; }
+.guess::-moz-range-track{ height:44px; background:transparent; }
+
+.guess::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:26px; height:26px;
+  border-radius:50%;
+  background:var(--honey);
+  border:3px solid var(--plum);
+  cursor:grab;
+  margin-top:9px;
+}
+.guess::-moz-range-thumb{
+  width:26px; height:26px;
+  border-radius:50%;
+  background:var(--honey);
+  border:3px solid var(--plum);
+  cursor:grab;
+}
+.guess:focus-visible::-webkit-slider-thumb{ outline:3px solid var(--plum); outline-offset:3px; }
+.guess:focus-visible::-moz-range-thumb{ outline:3px solid var(--plum); outline-offset:3px; }
+
+/* The slider is a 44px touch target centred on the 26px zone bar.
+   .zones starts at y=34 (line-area padding) and is 26 tall, so its centre is
+   y=47; a 44px-tall slider centred there starts at y=25. Absolute rather than
+   a negative margin so it can't push the ticks around. */
+.slider-wrap{ position:absolute; left:0; right:0; top:25px; height:44px; }
+
+.guess-readout{
+  text-align:center;
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:16px;
+  color:var(--plum);
+  margin-top:6px;
+}
+
+.controls{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:18px; }
+
+/* benchmark choice buttons for the sum */
+.choices{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin:16px 0 4px; }
+.choice{
+  background:var(--paper);
+  border:2px solid var(--plum);
+  color:var(--plum);
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:17px;
+}
+.choice:hover{ background:var(--sage-dim); }
+.choice.picked{ background:var(--plum); color:var(--cream); }
+
+.recap{
+  text-align:center;
+  font-size:15px;
+  margin-top:4px;
+  opacity:0.85;
+}
+
+/* manual setter */
+.setter{
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+  border-top:1px solid var(--line);
+  margin-top:24px;
+  padding-top:20px;
+}
+.setter-label{
+  width:100%;
+  text-align:center;
+  font-size:14px;
+  opacity:0.75;
+  margin-bottom:4px;
+}
+.frac-input{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+.frac-input input{ width:60px; height:48px; font-size:20px; font-weight:700; }
+.frac-bar{ width:48px; height:2px; background:var(--plum); }
+.op-select{
+  font-family:var(--font-mono);
+  font-size:22px;
+  font-weight:700;
+  color:var(--plum);
+  background:var(--paper);
+  border:2px solid var(--plum);
+  border-radius:10px;
+  padding:10px 8px;
+  min-height:44px;
+  cursor:pointer;
+}
+.op-select:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.note{
+  text-align:center;
+  font-size:14.5px;
+  font-weight:700;
+  min-height:22px;
+  margin-top:12px;
+}
+.note.ok{ color:var(--sage-text); }
+.note.bad{ color:var(--coral-text); }
+
+[hidden]{ display:none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <svg class="mascot" id="mascot" viewBox="0 0 120 110" width="90" height="83"
+         role="img" aria-label="A friendly octopus">
+      <g class="octo-arms" fill="none" stroke="var(--octo)" stroke-width="8" stroke-linecap="round">
+        <path class="octo-arm" data-arm="1" d="M34,62 C28,74 21,82 14,88"/>
+        <path class="octo-arm" data-arm="2" d="M41,64 C36,77 31,85 26,93"/>
+        <path class="octo-arm" data-arm="3" d="M49,66 C46,79 43,88 40,96"/>
+        <path class="octo-arm" data-arm="4" d="M56,66 C55,79 54,89 53,98"/>
+        <path class="octo-arm" data-arm="5" d="M64,66 C65,79 66,89 67,98"/>
+        <path class="octo-arm" data-arm="6" d="M71,66 C74,79 77,88 80,96"/>
+        <path class="octo-arm" data-arm="7" d="M79,64 C84,77 89,85 94,93"/>
+        <path class="octo-arm" data-arm="8" d="M86,62 C92,74 99,82 106,88"/>
+      </g>
+      <ellipse cx="60" cy="40" rx="32" ry="29" fill="var(--octo)"/>
+      <g class="octo-eyes-open">
+        <circle cx="48" cy="36" r="9" fill="var(--paper)"/>
+        <circle cx="72" cy="36" r="9" fill="var(--paper)"/>
+        <circle class="octo-pupil" cx="48" cy="37" r="4" fill="var(--ink)"/>
+        <circle class="octo-pupil" cx="72" cy="37" r="4" fill="var(--ink)"/>
+      </g>
+      <g class="octo-eyes-happy" fill="none" stroke="var(--paper)" stroke-width="4" stroke-linecap="round">
+        <path d="M41,38 Q48,29 55,38"/>
+        <path d="M65,38 Q72,29 79,38"/>
+      </g>
+    </svg>
+    <div class="eyebrow">Benchmark Line</div>
+    <h1>Close to 0, a Half, or 1?</h1>
+    <p>Before you work a problem out, guess how big the answer will be. If your
+       guess and your answer disagree, one of them is wrong &mdash; and that's
+       worth knowing.</p>
+  </header>
+
+  <div class="banner" id="tutor-banner" hidden>
+    This is the problem from your tutor session.
+  </div>
+
+  <div class="card">
+    <h2>Where does this fraction go?</h2>
+    <p class="sub">Drag the dot &mdash; or use the arrow keys &mdash; to where
+       you think it lands. Then press Check.</p>
+
+    <div class="target" id="target-frac">3/8</div>
+
+    <div class="line-area">
+      <div class="truth-label" id="truth-label">3/8</div>
+      <div class="truth" id="truth"></div>
+      <div class="zones">
+        <div class="zone near-zero"></div>
+        <div class="zone near-half"></div>
+        <div class="zone near-one"></div>
+      </div>
+      <div class="ticks">
+        <div class="tick" style="left:0%">0</div>
+        <div class="tick" style="left:50%">1/2</div>
+        <div class="tick" style="left:100%">1</div>
+      </div>
+      <div class="slider-wrap">
+        <input class="guess" id="guess" type="range" min="0" max="100" step="1" value="50"
+               aria-label="your guess, as a percentage of the way from 0 to 1">
+      </div>
+    </div>
+
+    <div class="guess-readout" id="guess-readout">Your guess: halfway</div>
+
+    <div class="controls">
+      <button class="btn-primary" id="btn-check">Check</button>
+      <button class="btn-secondary" id="btn-next">Another fraction</button>
+    </div>
+
+    <div class="feedback" id="feedback" aria-live="polite"></div>
+  </div>
+
+  <div class="card" id="sum-card">
+    <h2>Now estimate the answer</h2>
+    <p class="sub">You don't need the exact answer yet. Just: roughly how big
+       will it be?</p>
+
+    <div class="target" id="sum-problem">3/8 + 5/6</div>
+
+    <div class="recap" id="sum-recap"></div>
+
+    <div class="choices" id="sum-choices"></div>
+
+    <div class="feedback" id="sum-feedback" aria-live="polite"></div>
+
+    <form class="setter" id="setter">
+      <div class="setter-label">Use different fractions</div>
+      <div class="frac-input">
+        <input type="text" id="set-na" inputmode="numeric" autocomplete="off" aria-label="first fraction numerator">
+        <div class="frac-bar"></div>
+        <input type="text" id="set-da" inputmode="numeric" autocomplete="off" aria-label="first fraction denominator">
+      </div>
+      <select class="op-select" id="set-op" aria-label="add or subtract">
+        <option value="+">+</option>
+        <option value="-">&minus;</option>
+      </select>
+      <div class="frac-input">
+        <input type="text" id="set-nb" inputmode="numeric" autocomplete="off" aria-label="second fraction numerator">
+        <div class="frac-bar"></div>
+        <input type="text" id="set-db" inputmode="numeric" autocomplete="off" aria-label="second fraction denominator">
+      </div>
+      <button class="btn-primary" type="submit">Use these</button>
+    </form>
+
+    <div class="note" id="note" aria-live="polite"></div>
+  </div>
+
+  <footer>A good estimate is close, not exact. Close is the whole point.</footer>
+</div>
+
+<script>
+/* ---------- shared math helpers ---------- */
+function gcd(a,b){ return b===0 ? a : gcd(b,a%b); }
+function lcm(a,b){ return (a*b)/gcd(a,b); }
+function simplify(n,d){ const g = gcd(Math.abs(n),Math.abs(d)) || 1; return [n/g, d/g]; }
+
+/* ---------- input behavior ---------- */
+/* Selecting the old value on focus means typing a replacement digit replaces
+   it, instead of silently concatenating into an out-of-range number — the
+   natural way to "change a number" in a box that already has one. */
+function selectOnFocus(el){
+  el.addEventListener('mouseup', (e) => { e.preventDefault(); });
+  el.addEventListener('focus', () => { el.select(); });
+}
+
+/* ---------- limits ---------- */
+const MIN_DEN = 2, MAX_DEN = 20;
+
+/* ---------- benchmarks ---------- */
+/* One shared scale keyed by halves, so a single fraction (0..1) and a sum
+   (0..2) are described by the same vocabulary. */
+const BENCHMARKS = [
+  { halves:0, label:'0',      pos:0.00 },
+  { halves:1, label:'1/2',    pos:0.50 },
+  { halves:2, label:'1',      pos:1.00 },
+  { halves:3, label:'1 1/2',  pos:1.50 },
+  { halves:4, label:'2',      pos:2.00 }
+];
+
+function nearestBenchmark(value){
+  let best = BENCHMARKS[0];
+  for(const b of BENCHMARKS){
+    if(Math.abs(value - b.pos) < Math.abs(value - best.pos)) best = b;
+  }
+  return best;
+}
+
+function describeSingle(value){
+  const b = nearestBenchmark(value);
+  if(b.halves === 0) return 'close to 0';
+  if(b.halves === 1) return 'about a half';
+  return 'close to 1';
+}
+
+/* ---------- hash ---------- */
+function parseHash(){
+  const raw = location.hash.replace(/^#/,'');
+  if(!raw) return null;
+  const out = {};
+  raw.split('&').forEach(pair => {
+    if(!pair) return;
+    const i = pair.indexOf('=');
+    if(i < 0){ out[decodeURIComponent(pair)] = true; return; }
+    out[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1));
+  });
+  return out;
+}
+
+function parseFraction(s){
+  if(typeof s !== 'string') return null;
+  const m = s.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(!m) return null;
+  const n = parseInt(m[1],10), d = parseInt(m[2],10);
+  if(d < MIN_DEN || d > MAX_DEN) return null;
+  if(n > d) return null;
+  return { n:n, d:d };
+}
+
+/* ---------- state ---------- */
+const denomPool = [2,3,4,5,6,8,9,10,12];
+function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function pick(arr){ return arr[randInt(0,arr.length-1)]; }
+function randomFraction(){
+  const d = pick(denomPool);
+  return { n: randInt(1, d-1), d: d };
+}
+
+let fracA = randomFraction();
+let fracB = randomFraction();
+let op = '+';
+
+/* Subtraction only makes sense here while the result stays positive —
+   negative answers are outside what she's working on. */
+function orderForSubtraction(){
+  if(op === '-' && (fracA.n / fracA.d) < (fracB.n / fracB.d)){
+    const t = fracA; fracA = fracB; fracB = t;
+  }
+}
+
+const hash = parseHash();
+let isTutorMode = false;
+if(hash){
+  const ha = parseFraction(hash.a), hb = parseFraction(hash.b);
+  if(ha){ fracA = ha; isTutorMode = true; }
+  if(hb){ fracB = hb; isTutorMode = true; }
+  if(hash.op === '-' || hash.op === 'minus' || hash.op === 'sub'){ op = '-'; }
+  orderForSubtraction();
+}
+document.getElementById('tutor-banner').hidden = !isTutorMode;
+
+/* ---------- elements ---------- */
+const targetFrac = document.getElementById('target-frac');
+const guess = document.getElementById('guess');
+const guessReadout = document.getElementById('guess-readout');
+const truth = document.getElementById('truth');
+const truthLabel = document.getElementById('truth-label');
+const feedback = document.getElementById('feedback');
+const mascot = document.getElementById('mascot');
+const sumProblem = document.getElementById('sum-problem');
+const sumRecap = document.getElementById('sum-recap');
+const sumChoices = document.getElementById('sum-choices');
+const sumFeedback = document.getElementById('sum-feedback');
+const note = document.getElementById('note');
+
+/* ---------- card 1: place a single fraction ---------- */
+function renderTarget(){
+  targetFrac.textContent = fracA.n + '/' + fracA.d;
+  guess.value = 50;
+  truth.classList.remove('show');
+  truthLabel.classList.remove('show');
+  feedback.textContent = '';
+  feedback.className = 'feedback';
+  mascot.className = 'mascot';
+  updateGuessReadout();
+}
+
+function updateGuessReadout(){
+  const v = Number(guess.value) / 100;
+  guessReadout.textContent = 'Your guess: ' + describeSingle(v);
+}
+
+guess.addEventListener('input', () => {
+  updateGuessReadout();
+  truth.classList.remove('show');
+  truthLabel.classList.remove('show');
+  feedback.textContent = '';
+  feedback.className = 'feedback';
+});
+
+document.getElementById('btn-check').addEventListener('click', () => {
+  const actual = fracA.n / fracA.d;
+  const guessed = Number(guess.value) / 100;
+  const pct = actual * 100;
+
+  truth.style.left = pct + '%';
+  truthLabel.style.left = pct + '%';
+  truthLabel.textContent = fracA.n + '/' + fracA.d;
+  truth.classList.add('show');
+  truthLabel.classList.add('show');
+
+  const sameBucket = describeSingle(actual) === describeSingle(guessed);
+  const gap = Math.abs(actual - guessed);
+
+  if(sameBucket && gap <= 0.15){
+    feedback.textContent = 'Nice — ' + fracA.n + '/' + fracA.d + ' is ' +
+      describeSingle(actual) + ', and that is right where you put it.';
+    feedback.className = 'feedback correct';
+    mascot.className = 'mascot is-celebrating';
+  } else if(sameBucket){
+    feedback.textContent = 'Right idea. ' + fracA.n + '/' + fracA.d + ' is ' +
+      describeSingle(actual) + '. Look how close the real spot is.';
+    feedback.className = 'feedback partial';
+    mascot.className = 'mascot is-thinking';
+  } else {
+    feedback.textContent = fracA.n + '/' + fracA.d + ' is ' + describeSingle(actual) +
+      '. Compare the top number to half the bottom number — is it more, or less?';
+    feedback.className = 'feedback wrong';
+    mascot.className = 'mascot is-thinking';
+  }
+});
+
+document.getElementById('btn-next').addEventListener('click', () => {
+  fracA = randomFraction();
+  renderTarget();
+  renderSum();
+});
+
+/* ---------- card 2: estimate the sum ---------- */
+let sumAnswered = false;
+
+function renderSum(){
+  sumProblem.textContent =
+    fracA.n + '/' + fracA.d + ' ' + (op === '-' ? '−' : '+') + ' ' +
+    fracB.n + '/' + fracB.d;
+
+  const va = fracA.n / fracA.d, vb = fracB.n / fracB.d;
+  sumRecap.textContent =
+    fracA.n + '/' + fracA.d + ' is ' + describeSingle(va) + '. ' +
+    fracB.n + '/' + fracB.d + ' is ' + describeSingle(vb) + '. ' +
+    (op === '-' ? 'So about how much is left?' : 'So about how much altogether?');
+
+  sumAnswered = false;
+  sumFeedback.textContent = '';
+  sumFeedback.className = 'feedback';
+
+  /* A difference of two fractions under 1 can't exceed 1, so don't offer
+     benchmarks she could never be right about. */
+  const offered = op === '-' ? BENCHMARKS.filter(b => b.halves <= 2) : BENCHMARKS;
+
+  sumChoices.innerHTML = '';
+  offered.forEach(b => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'choice';
+    btn.textContent = 'about ' + b.label;
+    btn.addEventListener('click', () => pickSum(b, btn));
+    sumChoices.appendChild(btn);
+  });
+}
+
+/* What you get by rounding each fraction to its benchmark FIRST, then
+   combining — i.e. the method she is being taught, not the exact answer. */
+function benchmarkEstimate(){
+  const ba = nearestBenchmark(fracA.n / fracA.d).pos;
+  const bb = nearestBenchmark(fracB.n / fracB.d).pos;
+  return nearestBenchmark(op === '-' ? ba - bb : ba + bb);
+}
+
+function pickSum(chosen, btn){
+  if(sumAnswered) return;
+
+  const actual = op === '-'
+    ? (fracA.n / fracA.d) - (fracB.n / fracB.d)
+    : (fracA.n / fracA.d) + (fracB.n / fracB.d);
+  const best = nearestBenchmark(actual);
+
+  Array.from(sumChoices.children).forEach(c => c.classList.remove('picked'));
+  btn.classList.add('picked');
+
+  if(chosen.halves === best.halves){
+    sumAnswered = true;
+    sumFeedback.textContent = 'Yes — about ' + best.label +
+      '. Now work it out exactly and see if your answer lands near there.';
+    sumFeedback.className = 'feedback correct';
+    mascot.className = 'mascot is-celebrating';
+  } else if(chosen.halves === benchmarkEstimate().halves){
+    /* She applied the benchmark method correctly; rounding both fractions just
+       happened to push the estimate a whole bucket off. That is a fact about
+       benchmarks, not a mistake of hers — say so rather than marking it wrong. */
+    sumAnswered = true;
+    sumFeedback.textContent = 'That is exactly what the benchmarks give you, ' +
+      'and the reasoning is right. The exact answer lands nearer ' + best.label +
+      ' — rounding both fractions moved it. Estimates are rough; that is allowed.';
+    sumFeedback.className = 'feedback partial';
+    mascot.className = 'mascot is-thinking';
+  } else {
+    /* wrong: nudge without naming the answer, and let her try again */
+    const direction = chosen.pos < best.pos ? 'a bit bigger' : 'a bit smaller';
+    sumFeedback.textContent = 'Not quite — think ' + direction + '. ' +
+      (op === '-' ? 'Take the second estimate away from the first.'
+                  : 'Add your two estimates together first.');
+    sumFeedback.className = 'feedback wrong';
+    mascot.className = 'mascot is-thinking';
+  }
+}
+
+/* ---------- manual setter ---------- */
+const setNa = document.getElementById('set-na');
+const setDa = document.getElementById('set-da');
+const setNb = document.getElementById('set-nb');
+const setDb = document.getElementById('set-db');
+[setNa, setDa, setNb, setDb].forEach(selectOnFocus);
+
+function readWhole(el){
+  const raw = el.value.trim();
+  if(raw === '' || !/^\d+$/.test(raw)) return null;
+  return parseInt(raw, 10);
+}
+
+const setOp = document.getElementById('set-op');
+
+function fillSetter(){
+  setNa.value = fracA.n; setDa.value = fracA.d;
+  setNb.value = fracB.n; setDb.value = fracB.d;
+  setOp.value = op;
+}
+
+document.getElementById('setter').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const na = readWhole(setNa), da = readWhole(setDa);
+  const nb = readWhole(setNb), db = readWhole(setDb);
+
+  if(na === null || da === null || nb === null || db === null){
+    note.textContent = 'Type a whole number in each of the four boxes.';
+    note.className = 'note bad';
+    return;
+  }
+  if(da < MIN_DEN || da > MAX_DEN || db < MIN_DEN || db > MAX_DEN){
+    note.textContent = 'Denominators need to be between ' + MIN_DEN + ' and ' + MAX_DEN + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(na > da || nb > db){
+    note.textContent = 'Keep each top number no bigger than its bottom number.';
+    note.className = 'note bad';
+    return;
+  }
+
+  fracA = {n:na, d:da};
+  fracB = {n:nb, d:db};
+  op = setOp.value === '-' ? '-' : '+';
+
+  const swapped = op === '-' && (na/da) < (nb/db);
+  orderForSubtraction();
+  fillSetter();
+
+  note.textContent = swapped
+    ? 'Put the bigger fraction first for subtracting, so I flipped them round.'
+    : '';
+  note.className = swapped ? 'note ok' : 'note';
+
+  renderTarget();
+  renderSum();
+});
+
+/* ---------- start ---------- */
+fillSetter();
+renderTarget();
+renderSum();
+</script>
+</body>
+</html>

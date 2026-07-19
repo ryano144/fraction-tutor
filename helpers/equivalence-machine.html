@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Equivalence Machine</title>
+<style>
+:root{
+  /* surfaces */
+  --cream:#FAF3E9;
+  --paper:#FFFDF8;
+  --line:#E4D8C4;
+
+  /* structure + text */
+  --plum:#3D2242;
+  --ink:#2A1D2E;
+
+  /* semantic fills — blocks only, never text (see contrast ledger) */
+  --honey:#E7A93F;        /* fraction A */
+  --honey-dim:#F3D9A3;    /* fraction A, muted / hint panels */
+  --sage:#6E9B7A;         /* fraction B */
+  --sage-dim:#CFE3D6;     /* fraction B, muted / secondary buttons */
+  --coral:#E2634F;        /* mismatch / error — never a fraction */
+  --total:#B9A7C4;        /* a combined sum bar (see color contract) */
+
+  /* text-safe variants — use these whenever the color carries words */
+  --sage-text:#47705A;
+  --coral-text:#B23A28;
+
+  /* mascot — deliberately outside the semantic set */
+  --octo:#9B6A93;
+  --octo-dim:#E3CFE0;
+
+  /* type */
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN',
+                  'Segoe UI Variable Display', system-ui, sans-serif;
+  --font-body:    system-ui, -apple-system, 'Segoe UI', Roboto,
+                  'Helvetica Neue', sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono',
+                  'Segoe UI Mono', Consolas, monospace;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  background:var(--cream);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:17px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+.app{ max-width:760px; margin:0 auto; padding:32px 20px 80px; }
+
+h1{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(28px,5vw,40px);
+  color:var(--plum);
+  margin:6px 0 8px;
+}
+
+.card{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:26px 24px;
+  margin-bottom:22px;
+  box-shadow:0 2px 0 var(--line);
+}
+
+.card h2{
+  font-family:var(--font-display);
+  font-size:20px;
+  color:var(--plum);
+  margin:0 0 6px;
+}
+
+.card .sub{ font-size:15px; opacity:0.75; margin:0 0 18px; }
+
+/* ---- ribbon model ---- */
+.ribbon-row{ display:flex; align-items:center; gap:14px; margin:14px 0; }
+
+.ribbon-label{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:15px;
+  width:56px;
+  text-align:right;
+  flex-shrink:0;
+}
+
+.ribbon{
+  flex:1;
+  display:flex;
+  height:38px;
+  border-radius:8px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+  background:var(--paper);
+}
+
+.segment{
+  flex:1 1 0;
+  border-right:2px solid var(--plum);
+  transition:background-color 0.4s ease;
+}
+.segment:last-child{ border-right:none; }
+.segment.fill-a{ background:var(--honey); }
+.segment.fill-b{ background:var(--sage); }
+.segment.fill-total{ background:var(--total); }
+.segment.empty{ background:var(--paper); }
+.segment.mismatch{ background:var(--coral); }
+
+/* ---- buttons ---- */
+button{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:16px;
+  border:none;
+  border-radius:10px;
+  padding:13px 20px;
+  min-height:44px;
+  cursor:pointer;
+  transition:transform 0.15s ease, box-shadow 0.15s ease;
+}
+button:active{ transform:translateY(1px); }
+button:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.btn-primary{ background:var(--plum); color:var(--cream); }
+.btn-primary:hover{ box-shadow:0 3px 0 var(--ink); transform:translateY(-1px); }
+.btn-secondary{ background:var(--sage-dim); color:var(--plum); }
+.btn-secondary:hover{ box-shadow:0 3px 0 var(--sage); transform:translateY(-1px); }
+.btn-ghost{ background:transparent; color:var(--plum); text-decoration:underline; padding:13px 6px; }
+
+button[disabled]{ opacity:0.45; cursor:default; }
+button[disabled]:hover{ box-shadow:none; transform:none; }
+
+/* ---- inputs ---- */
+input[type="text"]{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  border:2px solid var(--plum);
+  border-radius:10px;
+  background:var(--paper);
+  color:var(--ink);
+  text-align:center;
+}
+input[type="text"]:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+/* ---- feedback ---- */
+.feedback{ min-height:28px; text-align:center; font-weight:700; font-size:16px; }
+.feedback.correct{ color:var(--sage-text); }
+.feedback.wrong{   color:var(--coral-text); }
+.feedback.partial{ color:var(--plum); }
+
+footer{ text-align:center; font-size:13px; opacity:0.7; margin-top:10px; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    transition-duration:0.01ms !important;
+    animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important;
+  }
+  button:hover, button:active{ transform:none; }
+}
+
+@media (max-width:480px){
+  .ribbon-label{ width:44px; font-size:14px; }
+}
+
+/* ---- mascot ---- */
+.mascot{ display:block; margin:0 auto 4px; }
+.mascot .octo-eyes-happy{ display:none; }
+.mascot .octo-pupil{ transition:transform 0.3s ease; }
+
+.mascot.is-thinking .octo-pupil{ transform:translate(2px,-3px); }
+
+.mascot.is-celebrating .octo-eyes-open{ display:none; }
+.mascot.is-celebrating .octo-eyes-happy{ display:block; }
+
+.octo-arm{ transition:stroke 0.3s ease; }
+.octo-arm.is-held{ stroke:var(--honey); }
+
+@media (prefers-reduced-motion: no-preference){
+  .mascot.is-celebrating .octo-arms{
+    animation:octo-wiggle 0.5s ease-in-out 2;
+    transform-origin:60px 50px;
+  }
+  @keyframes octo-wiggle{
+    0%,100%{ transform:rotate(0deg); }
+    25%{ transform:rotate(-4deg); }
+    75%{ transform:rotate(4deg); }
+  }
+}
+
+/* ---- unique to this helper ---- */
+header{ text-align:center; margin-bottom:32px; }
+
+header .eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--sage-text);
+  font-weight:700;
+}
+
+header p{ max-width:500px; margin:0 auto; opacity:0.8; }
+
+.banner{
+  background:var(--honey-dim);
+  border-radius:12px;
+  padding:12px 16px;
+  margin-bottom:22px;
+  font-size:15px;
+  color:var(--ink);
+  text-align:center;
+}
+
+/* the ribbon plus the fixed shade marker */
+.ribbon-wrap{ position:relative; flex:1; display:flex; }
+
+.shade-marker{
+  position:absolute;
+  top:-9px;
+  bottom:-9px;
+  width:3px;
+  background:var(--plum);
+  border-radius:2px;
+  pointer-events:none;
+  transition:left 0.4s ease;
+}
+.shade-marker::after{
+  content:"";
+  position:absolute;
+  left:-4px; top:-5px;
+  width:11px; height:11px;
+  border-radius:50%;
+  background:var(--plum);
+}
+
+.marker-note{
+  text-align:center;
+  font-size:14px;
+  color:var(--plum);
+  font-weight:700;
+  margin:2px 0 20px;
+}
+
+.ghost .ribbon{ opacity:0.5; }
+.ghost .ribbon-label{ opacity:0.6; }
+.ghost-caption{
+  font-size:13.5px;
+  opacity:0.7;
+  text-align:right;
+  margin:-8px 0 0;
+}
+
+/* the ×k stepper */
+.stepper{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  margin:22px 0 6px;
+}
+
+.step-readout{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:26px;
+  font-weight:700;
+  color:var(--plum);
+  min-width:112px;
+  text-align:center;
+}
+
+.equation{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:clamp(20px,4vw,27px);
+  font-weight:700;
+  color:var(--plum);
+  text-align:center;
+  margin:20px 0 4px;
+}
+.equation .dim{ opacity:0.45; font-weight:500; }
+
+/* manual setter */
+.setter{
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+  border-top:1px solid var(--line);
+  margin-top:24px;
+  padding-top:20px;
+}
+.setter-label{
+  width:100%;
+  text-align:center;
+  font-size:14px;
+  opacity:0.75;
+  margin-bottom:4px;
+}
+.frac-input{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+.frac-input input{ width:60px; height:48px; font-size:20px; font-weight:700; }
+.frac-bar{ width:48px; height:2px; background:var(--plum); }
+
+.note{
+  text-align:center;
+  font-size:14.5px;
+  font-weight:700;
+  min-height:22px;
+  margin-top:12px;
+}
+.note.ok{ color:var(--sage-text); }
+.note.bad{ color:var(--coral-text); }
+
+[hidden]{ display:none !important; }
+
+@media (max-width:480px){
+  .step-readout{ font-size:22px; min-width:92px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <svg class="mascot" id="mascot" viewBox="0 0 120 110" width="90" height="83"
+         role="img" aria-label="A friendly octopus">
+      <g class="octo-arms" fill="none" stroke="var(--octo)" stroke-width="8" stroke-linecap="round">
+        <path class="octo-arm" data-arm="1" d="M34,62 C28,74 21,82 14,88"/>
+        <path class="octo-arm" data-arm="2" d="M41,64 C36,77 31,85 26,93"/>
+        <path class="octo-arm" data-arm="3" d="M49,66 C46,79 43,88 40,96"/>
+        <path class="octo-arm" data-arm="4" d="M56,66 C55,79 54,89 53,98"/>
+        <path class="octo-arm" data-arm="5" d="M64,66 C65,79 66,89 67,98"/>
+        <path class="octo-arm" data-arm="6" d="M71,66 C74,79 77,88 80,96"/>
+        <path class="octo-arm" data-arm="7" d="M79,64 C84,77 89,85 94,93"/>
+        <path class="octo-arm" data-arm="8" d="M86,62 C92,74 99,82 106,88"/>
+      </g>
+      <ellipse cx="60" cy="40" rx="32" ry="29" fill="var(--octo)"/>
+      <g class="octo-eyes-open">
+        <circle cx="48" cy="36" r="9" fill="var(--paper)"/>
+        <circle cx="72" cy="36" r="9" fill="var(--paper)"/>
+        <circle class="octo-pupil" cx="48" cy="37" r="4" fill="var(--ink)"/>
+        <circle class="octo-pupil" cx="72" cy="37" r="4" fill="var(--ink)"/>
+      </g>
+      <g class="octo-eyes-happy" fill="none" stroke="var(--paper)" stroke-width="4" stroke-linecap="round">
+        <path d="M41,38 Q48,29 55,38"/>
+        <path d="M65,38 Q72,29 79,38"/>
+      </g>
+    </svg>
+    <div class="eyebrow">Equivalence Machine</div>
+    <h1>Same Amount, Different Pieces</h1>
+    <p>Cut every piece into smaller pieces. You get more pieces and a bigger
+       number on top &mdash; but the shaded part never moves.</p>
+  </header>
+
+  <div class="banner" id="tutor-banner" hidden>
+    This is the fraction from your tutor session.
+  </div>
+
+  <div class="card">
+    <h2>Watch the shaded part</h2>
+    <p class="sub">The line with the dot marks where the shading ends. Press
+       <strong>Cut again</strong> and keep your eye on it.</p>
+
+    <div class="ribbon-row">
+      <div class="ribbon-label" id="lbl-now">1/3</div>
+      <div class="ribbon-wrap">
+        <div class="ribbon" id="ribbon-now"></div>
+        <div class="shade-marker" id="marker"></div>
+      </div>
+    </div>
+    <p class="marker-note" id="marker-note">The shading ends here, every time.</p>
+
+    <div class="ribbon-row ghost">
+      <div class="ribbon-label" id="lbl-base">1/3</div>
+      <div class="ribbon-wrap">
+        <div class="ribbon" id="ribbon-base"></div>
+      </div>
+    </div>
+    <p class="ghost-caption">the fraction you started with</p>
+
+    <div class="equation" id="equation"></div>
+
+    <div class="stepper">
+      <button class="btn-secondary" id="btn-down" aria-label="cut into fewer pieces">&minus;</button>
+      <div class="step-readout" id="step-readout" aria-live="polite">&times;1</div>
+      <button class="btn-primary" id="btn-up">Cut again</button>
+    </div>
+
+    <div class="note" id="note" aria-live="polite"></div>
+
+    <form class="setter" id="setter">
+      <div class="setter-label">Use a different fraction</div>
+      <div class="frac-input">
+        <input type="text" id="set-n" inputmode="numeric" autocomplete="off" aria-label="numerator">
+        <div class="frac-bar"></div>
+        <input type="text" id="set-d" inputmode="numeric" autocomplete="off" aria-label="denominator">
+      </div>
+      <button class="btn-primary" type="submit">Show it</button>
+    </form>
+  </div>
+
+  <footer>Every fraction on the ladder is worth exactly the same amount.</footer>
+</div>
+
+<script>
+/* ---------- shared math helpers ---------- */
+function gcd(a,b){ return b===0 ? a : gcd(b,a%b); }
+function lcm(a,b){ return (a*b)/gcd(a,b); }
+function simplify(n,d){ const g = gcd(Math.abs(n),Math.abs(d)) || 1; return [n/g, d/g]; }
+
+/* ---------- input behavior ---------- */
+/* Selecting the old value on focus means typing a replacement digit replaces
+   it, instead of silently concatenating into an out-of-range number — the
+   natural way to "change a number" in a box that already has one. */
+function selectOnFocus(el){
+  el.addEventListener('mouseup', (e) => { e.preventDefault(); });
+  el.addEventListener('focus', () => { el.select(); });
+}
+
+/* ---------- ribbon rendering ---------- */
+function buildRibbon(container, denom, fillCount, fillClass){
+  container.innerHTML = '';
+  container.setAttribute('role','img');
+  container.setAttribute('aria-label',
+    fillCount + ' of ' + denom + ' equal parts shaded');
+  for(let i=0;i<denom;i++){
+    const seg = document.createElement('div');
+    seg.className = 'segment ' + (i < fillCount ? fillClass : 'empty');
+    seg.setAttribute('aria-hidden','true');
+    container.appendChild(seg);
+  }
+}
+
+/* ---------- limits ---------- */
+const MIN_DEN = 2;
+const MAX_DEN = 20;
+const MAX_SEGMENTS = 24;   /* past this the pieces are too thin to read */
+
+/* ---------- hash ---------- */
+function parseHash(){
+  const raw = location.hash.replace(/^#/,'');
+  if(!raw) return null;
+  const out = {};
+  raw.split('&').forEach(pair => {
+    if(!pair) return;
+    const i = pair.indexOf('=');
+    if(i < 0){ out[decodeURIComponent(pair)] = true; return; }
+    out[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1));
+  });
+  return out;
+}
+
+function parseFraction(s){
+  if(typeof s !== 'string') return null;
+  const m = s.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(!m) return null;
+  const n = parseInt(m[1],10), d = parseInt(m[2],10);
+  if(d < MIN_DEN || d > MAX_DEN) return null;
+  if(n > d) return null;
+  return { n:n, d:d };
+}
+
+const hash = parseHash();
+let base = {n:1, d:3};    /* always kept in simplest form */
+let k = 1;
+let isTutorMode = false;
+
+if(hash){
+  const f = parseFraction(hash.a);
+  if(f){
+    isTutorMode = true;
+    const [sn, sd] = simplify(f.n, f.d);
+    base = {n:sn, d:sd};
+    /* land on the step that shows the fraction exactly as the tutor wrote it */
+    k = f.d / sd;
+    const wantK = parseInt(hash.k, 10);
+    if(Number.isFinite(wantK) && wantK >= 1 && base.d * wantK <= MAX_SEGMENTS){
+      k = wantK;
+    }
+  }
+}
+document.getElementById('tutor-banner').hidden = !isTutorMode;
+
+/* ---------- elements ---------- */
+const lblNow = document.getElementById('lbl-now');
+const lblBase = document.getElementById('lbl-base');
+const ribbonNow = document.getElementById('ribbon-now');
+const ribbonBase = document.getElementById('ribbon-base');
+const marker = document.getElementById('marker');
+const equation = document.getElementById('equation');
+const stepReadout = document.getElementById('step-readout');
+const note = document.getElementById('note');
+const btnUp = document.getElementById('btn-up');
+const btnDown = document.getElementById('btn-down');
+const mascot = document.getElementById('mascot');
+
+function maxK(){ return Math.floor(MAX_SEGMENTS / base.d); }
+
+function render(){
+  const n = base.n * k;
+  const d = base.d * k;
+
+  buildRibbon(ribbonNow, d, n, 'fill-a');
+  buildRibbon(ribbonBase, base.d, base.n, 'fill-a');
+
+  lblNow.textContent = n + '/' + d;
+  lblBase.textContent = base.n + '/' + base.d;
+
+  /* the marker sits at the same proportion no matter how many cuts there are */
+  marker.style.left = (base.n / base.d * 100) + '%';
+
+  if(k === 1){
+    equation.innerHTML = '<span class="dim">' + base.n + '/' + base.d + '</span>';
+  } else {
+    equation.innerHTML =
+      base.n + '/' + base.d +
+      ' <span class="dim">&times;' + k + '/' + k + '</span> = ' + n + '/' + d;
+  }
+
+  stepReadout.textContent = '×' + k;
+  btnUp.disabled = (k >= maxK());
+  btnDown.disabled = (k <= 1);
+
+  if(k >= maxK()){
+    note.textContent = 'Any more cuts and the pieces get too thin to see.';
+    note.className = 'note';
+  } else {
+    note.textContent = '';
+    note.className = 'note';
+  }
+}
+
+btnUp.addEventListener('click', () => {
+  if(k < maxK()){
+    k++;
+    mascot.className = 'mascot is-thinking';
+    render();
+  }
+});
+
+btnDown.addEventListener('click', () => {
+  if(k > 1){
+    k--;
+    mascot.className = (k === 1) ? 'mascot is-celebrating' : 'mascot is-thinking';
+    render();
+  }
+});
+
+/* ---------- manual setter ---------- */
+const setN = document.getElementById('set-n');
+const setD = document.getElementById('set-d');
+[setN, setD].forEach(selectOnFocus);
+
+function readWhole(el){
+  const raw = el.value.trim();
+  if(raw === '' || !/^\d+$/.test(raw)) return null;
+  return parseInt(raw, 10);
+}
+
+document.getElementById('setter').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const n = readWhole(setN), d = readWhole(setD);
+
+  if(n === null || d === null){
+    note.textContent = 'Type a whole number in both boxes.';
+    note.className = 'note bad';
+    return;
+  }
+  if(d < MIN_DEN || d > MAX_DEN){
+    note.textContent = 'The bottom number needs to be between ' + MIN_DEN + ' and ' + MAX_DEN + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(n > d){
+    note.textContent = 'One ribbon can’t hold more than one whole. Keep the top number no bigger than the bottom one.';
+    note.className = 'note bad';
+    return;
+  }
+
+  const [sn, sd] = simplify(n, d);
+  base = {n:sn, d:sd};
+  k = d / sd;                    /* show it exactly as she typed it */
+  if(base.d * k > MAX_SEGMENTS) k = maxK();
+
+  mascot.className = 'mascot';
+  render();
+
+  if(sd !== d){
+    note.textContent = 'In simplest form that is ' + sn + '/' + sd +
+      '. Press the minus button to walk back down to it.';
+    note.className = 'note ok';
+  } else {
+    note.textContent = '';
+    note.className = 'note';
+  }
+});
+
+/* ---------- start ---------- */
+setN.value = base.n * k;
+setD.value = base.d * k;
+render();
+</script>
+</body>
+</html>

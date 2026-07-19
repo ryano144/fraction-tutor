@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraction Ribbons</title>
+<style>
+:root{
+  /* surfaces */
+  --cream:#FAF3E9;
+  --paper:#FFFDF8;
+  --line:#E4D8C4;
+
+  /* structure + text */
+  --plum:#3D2242;
+  --ink:#2A1D2E;
+
+  /* semantic fills — blocks only, never text (see contrast ledger) */
+  --honey:#E7A93F;        /* fraction A */
+  --honey-dim:#F3D9A3;    /* fraction A, muted / hint panels */
+  --sage:#6E9B7A;         /* fraction B */
+  --sage-dim:#CFE3D6;     /* fraction B, muted / secondary buttons */
+  --coral:#E2634F;        /* mismatch / error — never a fraction */
+  --total:#B9A7C4;        /* a combined sum bar (see color contract) */
+
+  /* text-safe variants — use these whenever the color carries words */
+  --sage-text:#47705A;
+  --coral-text:#B23A28;
+
+  /* mascot — deliberately outside the semantic set */
+  --octo:#9B6A93;
+  --octo-dim:#E3CFE0;
+
+  /* type */
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN',
+                  'Segoe UI Variable Display', system-ui, sans-serif;
+  --font-body:    system-ui, -apple-system, 'Segoe UI', Roboto,
+                  'Helvetica Neue', sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono',
+                  'Segoe UI Mono', Consolas, monospace;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  background:var(--cream);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:17px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+.app{ max-width:760px; margin:0 auto; padding:32px 20px 80px; }
+
+h1{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(28px,5vw,40px);
+  color:var(--plum);
+  margin:6px 0 8px;
+}
+
+.card{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:26px 24px;
+  margin-bottom:22px;
+  box-shadow:0 2px 0 var(--line);
+}
+
+.card h2{
+  font-family:var(--font-display);
+  font-size:20px;
+  color:var(--plum);
+  margin:0 0 6px;
+}
+
+.card .sub{ font-size:15px; opacity:0.75; margin:0 0 18px; }
+
+/* ---- ribbon model ---- */
+.ribbon-row{ display:flex; align-items:center; gap:14px; margin:14px 0; }
+
+.ribbon-label{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:15px;
+  width:56px;
+  text-align:right;
+  flex-shrink:0;
+}
+
+.ribbon{
+  flex:1;
+  display:flex;
+  height:38px;
+  border-radius:8px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+  background:var(--paper);
+}
+
+.segment{
+  flex:1 1 0;
+  border-right:2px solid var(--plum);
+  transition:background-color 0.4s ease;
+}
+.segment:last-child{ border-right:none; }
+.segment.fill-a{ background:var(--honey); }
+.segment.fill-b{ background:var(--sage); }
+.segment.fill-total{ background:var(--total); }
+.segment.empty{ background:var(--paper); }
+.segment.mismatch{ background:var(--coral); }
+
+/* ---- buttons ---- */
+button{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:16px;
+  border:none;
+  border-radius:10px;
+  padding:13px 20px;
+  min-height:44px;
+  cursor:pointer;
+  transition:transform 0.15s ease, box-shadow 0.15s ease;
+}
+button:active{ transform:translateY(1px); }
+button:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.btn-primary{ background:var(--plum); color:var(--cream); }
+.btn-primary:hover{ box-shadow:0 3px 0 var(--ink); transform:translateY(-1px); }
+.btn-secondary{ background:var(--sage-dim); color:var(--plum); }
+.btn-secondary:hover{ box-shadow:0 3px 0 var(--sage); transform:translateY(-1px); }
+.btn-ghost{ background:transparent; color:var(--plum); text-decoration:underline; padding:13px 6px; }
+
+button[disabled]{ opacity:0.45; cursor:default; }
+button[disabled]:hover{ box-shadow:none; transform:none; }
+
+/* ---- inputs ---- */
+input[type="text"]{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  border:2px solid var(--plum);
+  border-radius:10px;
+  background:var(--paper);
+  color:var(--ink);
+  text-align:center;
+}
+input[type="text"]:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+/* ---- feedback ---- */
+.feedback{ min-height:28px; text-align:center; font-weight:700; font-size:16px; }
+.feedback.correct{ color:var(--sage-text); }
+.feedback.wrong{   color:var(--coral-text); }
+.feedback.partial{ color:var(--plum); }
+
+footer{ text-align:center; font-size:13px; opacity:0.7; margin-top:10px; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    transition-duration:0.01ms !important;
+    animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important;
+  }
+  button:hover, button:active{ transform:none; }
+}
+
+@media (max-width:480px){
+  .ribbon-label{ width:44px; font-size:14px; }
+}
+
+/* ---- mascot ---- */
+.mascot{ display:block; margin:0 auto 4px; }
+.mascot .octo-eyes-happy{ display:none; }
+.mascot .octo-pupil{ transition:transform 0.3s ease; }
+
+.mascot.is-thinking .octo-pupil{ transform:translate(2px,-3px); }
+
+.mascot.is-celebrating .octo-eyes-open{ display:none; }
+.mascot.is-celebrating .octo-eyes-happy{ display:block; }
+
+.octo-arm{ transition:stroke 0.3s ease; }
+.octo-arm.is-held{ stroke:var(--honey); }
+
+@media (prefers-reduced-motion: no-preference){
+  .mascot.is-celebrating .octo-arms{
+    animation:octo-wiggle 0.5s ease-in-out 2;
+    transform-origin:60px 50px;
+  }
+  @keyframes octo-wiggle{
+    0%,100%{ transform:rotate(0deg); }
+    25%{ transform:rotate(-4deg); }
+    75%{ transform:rotate(4deg); }
+  }
+}
+
+/* ---- unique to this helper ---- */
+header{ text-align:center; margin-bottom:30px; }
+
+header .eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--sage-text);
+  font-weight:700;
+}
+
+header p{ max-width:490px; margin:0 auto; opacity:0.8; }
+
+.banner{
+  background:var(--honey-dim);
+  border-radius:12px;
+  padding:12px 16px;
+  margin-bottom:22px;
+  font-size:15px;
+  color:var(--ink);
+  text-align:center;
+}
+
+/* the word-problem card */
+.story{
+  background:var(--sage-dim);
+  border-radius:16px;
+  padding:22px 24px;
+  margin-bottom:22px;
+}
+.story h2{
+  font-family:var(--font-display);
+  font-size:16px;
+  color:var(--plum);
+  margin:0 0 8px;
+  letter-spacing:0.02em;
+  text-transform:uppercase;
+}
+.story p{
+  margin:0;
+  font-size:clamp(17px,2.6vw,19px);
+  color:var(--ink);
+  line-height:1.55;
+}
+.story .prompt{
+  margin-top:12px;
+  font-size:15px;
+  color:var(--plum);
+  font-weight:700;
+}
+
+/* the problem builder — these inputs ARE the problem statement */
+.builder{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin:4px 0 22px;
+}
+
+.frac-input{ display:flex; flex-direction:column; align-items:center; gap:7px; }
+.frac-input input{
+  width:72px;
+  height:58px;
+  font-size:26px;
+  font-weight:700;
+}
+.frac-bar{ width:58px; height:3px; background:var(--plum); border-radius:2px; }
+
+.op-select{
+  font-family:var(--font-mono);
+  font-size:28px;
+  font-weight:700;
+  color:var(--plum);
+  background:var(--paper);
+  border:2px solid var(--plum);
+  border-radius:10px;
+  padding:10px 10px;
+  min-height:52px;
+  cursor:pointer;
+}
+.op-select:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.equals{
+  font-family:var(--font-mono);
+  font-size:28px;
+  font-weight:700;
+  color:var(--plum);
+  opacity:0.5;
+}
+
+.answer-input input{ width:72px; height:58px; font-size:26px; font-weight:700; }
+
+.cd-row{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  flex-wrap:wrap;
+  margin:4px 0 6px;
+}
+.cd-label{ font-size:14.5px; color:var(--plum); font-weight:700; }
+.cd-row input{ width:64px; height:44px; font-size:19px; font-weight:700; }
+
+.controls{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
+
+.note{
+  text-align:center;
+  font-size:14.5px;
+  font-weight:700;
+  min-height:22px;
+  margin-top:12px;
+}
+.note.ok{ color:var(--sage-text); }
+.note.bad{ color:var(--coral-text); }
+
+.placeholder{
+  text-align:center;
+  font-size:15px;
+  opacity:0.6;
+  font-style:italic;
+  padding:18px 0;
+}
+
+/* steps — standalone mode only */
+.steps{ margin:18px 0 0; padding-left:0; list-style:none; }
+.steps li{ font-size:15.5px; margin-bottom:10px; padding-left:32px; position:relative; }
+.steps li::before{
+  content:attr(data-n);
+  position:absolute;
+  left:0; top:0;
+  width:23px; height:23px;
+  border-radius:50%;
+  background:var(--honey-dim);
+  color:var(--plum);
+  font-family:var(--font-mono);
+  font-weight:700;
+  font-size:12px;
+  display:flex; align-items:center; justify-content:center;
+}
+
+.hint-box{
+  display:none;
+  background:var(--honey-dim);
+  border-radius:12px;
+  padding:14px 16px;
+  margin-top:14px;
+  font-size:15px;
+  color:var(--ink);
+}
+.hint-box.show{ display:block; }
+
+.score-row{
+  display:flex;
+  justify-content:center;
+  gap:22px;
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:13px;
+  color:var(--plum);
+  opacity:0.85;
+  margin-top:18px;
+}
+
+[hidden]{ display:none !important; }
+
+@media (max-width:480px){
+  .frac-input input, .answer-input input, .cd-row input{ width:60px; height:52px; font-size:22px; }
+  .frac-bar{ width:48px; }
+  .builder{ gap:8px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <svg class="mascot" id="mascot" viewBox="0 0 120 110" width="90" height="83"
+         role="img" aria-label="A friendly octopus">
+      <g class="octo-arms" fill="none" stroke="var(--octo)" stroke-width="8" stroke-linecap="round">
+        <path class="octo-arm" data-arm="1" d="M34,62 C28,74 21,82 14,88"/>
+        <path class="octo-arm" data-arm="2" d="M41,64 C36,77 31,85 26,93"/>
+        <path class="octo-arm" data-arm="3" d="M49,66 C46,79 43,88 40,96"/>
+        <path class="octo-arm" data-arm="4" d="M56,66 C55,79 54,89 53,98"/>
+        <path class="octo-arm" data-arm="5" d="M64,66 C65,79 66,89 67,98"/>
+        <path class="octo-arm" data-arm="6" d="M71,66 C74,79 77,88 80,96"/>
+        <path class="octo-arm" data-arm="7" d="M79,64 C84,77 89,85 94,93"/>
+        <path class="octo-arm" data-arm="8" d="M86,62 C92,74 99,82 106,88"/>
+      </g>
+      <ellipse cx="60" cy="40" rx="32" ry="29" fill="var(--octo)"/>
+      <g class="octo-eyes-open">
+        <circle cx="48" cy="36" r="9" fill="var(--paper)"/>
+        <circle cx="72" cy="36" r="9" fill="var(--paper)"/>
+        <circle class="octo-pupil" cx="48" cy="37" r="4" fill="var(--ink)"/>
+        <circle class="octo-pupil" cx="72" cy="37" r="4" fill="var(--ink)"/>
+      </g>
+      <g class="octo-eyes-happy" fill="none" stroke="var(--paper)" stroke-width="4" stroke-linecap="round">
+        <path d="M41,38 Q48,29 55,38"/>
+        <path d="M65,38 Q72,29 79,38"/>
+      </g>
+    </svg>
+    <div class="eyebrow">Fraction Ribbons</div>
+    <h1>Adding &amp; Subtracting Fractions</h1>
+    <p>Type in two fractions and the ribbons will draw themselves. You can only
+       add pieces that are the same size — so cut them to match first.</p>
+  </header>
+
+  <div class="banner" id="tutor-banner" hidden>
+    This is the problem from your tutor session.
+  </div>
+
+  <div class="story" id="story-card" hidden>
+    <h2>Word problem</h2>
+    <p id="story-text"></p>
+    <p class="prompt" id="story-prompt">Find the two fractions in the story and
+       type them into the boxes below.</p>
+  </div>
+
+  <div class="card">
+    <h2>The problem</h2>
+    <p class="sub">Change any number and the ribbons redraw straight away.</p>
+
+    <form class="builder" id="builder">
+      <div class="frac-input">
+        <input type="text" id="na" inputmode="numeric" autocomplete="off" aria-label="first fraction numerator">
+        <div class="frac-bar"></div>
+        <input type="text" id="da" inputmode="numeric" autocomplete="off" aria-label="first fraction denominator">
+      </div>
+      <select class="op-select" id="op" aria-label="add or subtract">
+        <option value="+">+</option>
+        <option value="-">&minus;</option>
+      </select>
+      <div class="frac-input">
+        <input type="text" id="nb" inputmode="numeric" autocomplete="off" aria-label="second fraction numerator">
+        <div class="frac-bar"></div>
+        <input type="text" id="db" inputmode="numeric" autocomplete="off" aria-label="second fraction denominator">
+      </div>
+    </form>
+
+    <div id="ribbons-area">
+      <div class="ribbon-row">
+        <div class="ribbon-label" id="lbl-a"></div>
+        <div class="ribbon" id="ribbon-a"></div>
+      </div>
+      <div class="ribbon-row">
+        <div class="ribbon-label" id="lbl-b"></div>
+        <div class="ribbon" id="ribbon-b"></div>
+      </div>
+    </div>
+
+    <div class="placeholder" id="ribbons-placeholder">
+      Type a number in all four boxes to see the ribbons.
+    </div>
+
+    <form class="cd-row" id="cd-form">
+      <label class="cd-label" for="cd">Common denominator</label>
+      <input type="text" id="cd" inputmode="numeric" autocomplete="off" aria-label="the common denominator you want to try">
+      <button class="btn-primary" type="submit" id="btn-match">Cut into matching pieces</button>
+    </form>
+
+    <div class="controls">
+      <button class="btn-secondary" type="button" id="btn-reset">Reset the picture</button>
+      <button class="btn-secondary" type="button" id="btn-new" hidden>New problem</button>
+    </div>
+
+    <div class="note" id="note" aria-live="polite"></div>
+
+    <ol class="steps" id="steps" hidden></ol>
+  </div>
+
+  <div class="card">
+    <h2>Your answer</h2>
+    <p class="sub">Write it in simplest form.</p>
+
+    <form id="answer-form">
+      <div class="builder answer-input">
+        <span class="equals" id="answer-echo" aria-hidden="true">=</span>
+        <div class="frac-input">
+          <input type="text" id="ans-n" inputmode="numeric" autocomplete="off" aria-label="your answer, numerator">
+          <div class="frac-bar"></div>
+          <input type="text" id="ans-d" inputmode="numeric" autocomplete="off" aria-label="your answer, denominator">
+        </div>
+      </div>
+
+      <div class="feedback" id="feedback" aria-live="polite"></div>
+
+      <div class="controls">
+        <button class="btn-primary" type="submit" id="btn-check">Check answer</button>
+        <button class="btn-ghost" type="button" id="btn-hint" hidden>Need a hint?</button>
+      </div>
+    </form>
+
+    <div class="hint-box" id="hint-box" aria-live="polite"></div>
+
+    <div class="score-row" id="score-row" hidden>
+      <span id="score-correct">Correct: 0</span>
+      <span id="score-streak">Streak: 0</span>
+      <span id="score-total">Attempted: 0</span>
+    </div>
+  </div>
+
+  <footer>Denominators 2 through 20. One ribbon holds one whole, so keep the top
+     number no bigger than the bottom one.</footer>
+</div>
+
+<script>
+/* ---------- shared math helpers ---------- */
+function gcd(a,b){ return b===0 ? a : gcd(b,a%b); }
+function lcm(a,b){ return (a*b)/gcd(a,b); }
+function simplify(n,d){ const g = gcd(Math.abs(n),Math.abs(d)) || 1; return [n/g, d/g]; }
+
+/* ---------- input behavior ---------- */
+/* Selecting the old value on focus means typing a replacement digit replaces
+   it, instead of silently concatenating into an out-of-range number — the
+   natural way to "change a number" in a box that already has one. */
+function selectOnFocus(el){
+  el.addEventListener('mouseup', (e) => { e.preventDefault(); });
+  el.addEventListener('focus', () => { el.select(); });
+}
+
+/* ---------- ribbon rendering ---------- */
+function buildRibbon(container, denom, fillCount, fillClass){
+  container.innerHTML = '';
+  container.setAttribute('role','img');
+  container.setAttribute('aria-label',
+    fillCount + ' of ' + denom + ' equal parts shaded');
+  for(let i=0;i<denom;i++){
+    const seg = document.createElement('div');
+    seg.className = 'segment ' + (i < fillCount ? fillClass : 'empty');
+    seg.setAttribute('aria-hidden','true');
+    container.appendChild(seg);
+  }
+}
+
+/* ---------- limits ---------- */
+const MIN_DEN = 2, MAX_DEN = 20;
+const MAX_CD = 400;   /* comfortably above lcm(19,20)=380, the largest reachable
+                          from two MAX_DEN denominators — big enough to never
+                          reject a real common denominator, small enough to stop
+                          a mistyped huge number from drawing a broken ribbon */
+
+/* ---------- hash ---------- */
+function parseHash(){
+  const raw = location.hash.replace(/^#/,'');
+  if(!raw) return null;
+  const out = {};
+  raw.split('&').forEach(pair => {
+    if(!pair) return;
+    const i = pair.indexOf('=');
+    if(i < 0){ out[decodeURIComponent(pair)] = true; return; }
+    out[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1));
+  });
+  return out;
+}
+
+function parseFraction(s){
+  if(typeof s !== 'string') return null;
+  const m = s.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(!m) return null;
+  const n = parseInt(m[1],10), d = parseInt(m[2],10);
+  if(d < MIN_DEN || d > MAX_DEN) return null;
+  if(n > d) return null;
+  return { n:n, d:d };
+}
+
+function parseOp(s){
+  if(s === '-' || s === 'minus' || s === 'sub') return '-';
+  return '+';
+}
+
+const hash = parseHash();
+const story = hash && typeof hash.story === 'string' ? hash.story.trim() : '';
+let seeded = null;
+let isTutorMode = false;
+
+if(hash){
+  const ha = parseFraction(hash.a), hb = parseFraction(hash.b);
+  if(ha && hb){
+    seeded = { a:ha, b:hb, op:parseOp(hash.op) };
+    isTutorMode = true;
+  }
+}
+if(story) isTutorMode = true;
+
+/* A story with no fractions is deliberate: pulling the numbers out of the
+   sentence is the skill being practised, so leave the boxes empty. */
+const solo = !isTutorMode;
+
+document.getElementById('tutor-banner').hidden = !(isTutorMode && !story);
+document.getElementById('story-card').hidden = !story;
+if(story) document.getElementById('story-text').textContent = story;
+if(story && seeded){
+  document.getElementById('story-prompt').textContent =
+    'The fractions are already in the boxes. Work out the answer.';
+}
+
+/* self-directed extras: the tutor supplies these itself in a guided session */
+document.getElementById('btn-new').hidden = !solo;
+document.getElementById('btn-hint').hidden = !solo;
+document.getElementById('score-row').hidden = !solo;
+
+/* ---------- elements ---------- */
+const naEl = document.getElementById('na');
+const daEl = document.getElementById('da');
+const nbEl = document.getElementById('nb');
+const dbEl = document.getElementById('db');
+const opEl = document.getElementById('op');
+
+const lblA = document.getElementById('lbl-a');
+const lblB = document.getElementById('lbl-b');
+const ribbonA = document.getElementById('ribbon-a');
+const ribbonB = document.getElementById('ribbon-b');
+const ribbonsArea = document.getElementById('ribbons-area');
+const placeholder = document.getElementById('ribbons-placeholder');
+
+const note = document.getElementById('note');
+const steps = document.getElementById('steps');
+const cdForm = document.getElementById('cd-form');
+const cdInput = document.getElementById('cd');
+const btnMatch = document.getElementById('btn-match');
+const btnCheck = document.getElementById('btn-check');
+const feedback = document.getElementById('feedback');
+const hintBox = document.getElementById('hint-box');
+const ansN = document.getElementById('ans-n');
+const ansD = document.getElementById('ans-d');
+const mascot = document.getElementById('mascot');
+
+[naEl, daEl, nbEl, dbEl, ansN, ansD, cdInput].forEach(selectOnFocus);
+
+let problem = null;            /* null whenever the boxes don't describe a usable problem */
+let matched = false;           /* true once a WORKING common denominator is showing */
+let matchedDenominator = null; /* the denominator actually drawn, once matched */
+let solved = false;            /* true once she's answered this problem correctly */
+let awaitingEdit = false;      /* true right after a check, until she changes her answer */
+let score = { correct:0, streak:0, total:0 };
+
+/* ---------- reading the boxes ---------- */
+function readWhole(el){
+  const raw = el.value.trim();
+  if(raw === '' || !/^\d+$/.test(raw)) return null;
+  return parseInt(raw, 10);
+}
+
+/* Returns a problem, or a reason it isn't one yet. Never throws, because this
+   runs on every keystroke and half-typed input is normal, not an error. */
+function readProblem(){
+  const na = readWhole(naEl), da = readWhole(daEl);
+  const nb = readWhole(nbEl), db = readWhole(dbEl);
+
+  if([na,da,nb,db].some(v => v === null)) return { problem:null, reason:'' };
+
+  if(da < MIN_DEN || da > MAX_DEN || db < MIN_DEN || db > MAX_DEN){
+    return { problem:null, reason:'Bottom numbers need to be between ' + MIN_DEN + ' and ' + MAX_DEN + '.' };
+  }
+  if(na > da || nb > db){
+    return { problem:null, reason:'One ribbon holds one whole, so keep each top number no bigger than its bottom number.' };
+  }
+
+  const op = opEl.value === '-' ? '-' : '+';
+  const l = lcm(da, db);
+  const rawN = op === '+' ? na*(l/da) + nb*(l/db) : na*(l/da) - nb*(l/db);
+
+  if(rawN < 0){
+    return { problem:null, reason:'That would go below zero. Try putting the bigger fraction first.' };
+  }
+
+  const [sn, sd] = simplify(rawN, l);
+  return {
+    problem: { a:{n:na,d:da}, b:{n:nb,d:db}, op:op, lcd:l, answerN:sn, answerD:sd },
+    reason: ''
+  };
+}
+
+/* ---------- rendering ---------- */
+function renderRibbons(){
+  if(!problem){
+    ribbonsArea.hidden = true;
+    placeholder.hidden = false;
+    return;
+  }
+  ribbonsArea.hidden = false;
+  placeholder.hidden = true;
+
+  if(matched && problem.a.d !== problem.b.d){
+    const l = matchedDenominator;
+    const na = problem.a.n * (l / problem.a.d);
+    const nb = problem.b.n * (l / problem.b.d);
+    buildRibbon(ribbonA, l, na, 'fill-a');
+    buildRibbon(ribbonB, l, nb, 'fill-b');
+    lblA.textContent = na + '/' + l;
+    lblB.textContent = nb + '/' + l;
+  } else {
+    buildRibbon(ribbonA, problem.a.d, problem.a.n, 'fill-a');
+    buildRibbon(ribbonB, problem.b.d, problem.b.n, 'fill-b');
+    lblA.textContent = problem.a.n + '/' + problem.a.d;
+    lblB.textContent = problem.b.n + '/' + problem.b.d;
+  }
+}
+
+function buildSteps(){
+  const l = matchedDenominator;
+  const na = problem.a.n * (l / problem.a.d);
+  const nb = problem.b.n * (l / problem.b.d);
+  const lines = [
+    'Find a number both ' + problem.a.d + ' and ' + problem.b.d +
+      ' divide into evenly: ' + l + '. That’s the common denominator.',
+    'Cut the first ribbon into ' + l + ' pieces instead of ' + problem.a.d +
+      ': ' + problem.a.n + '/' + problem.a.d + ' = ' + na + '/' + l + '.',
+    'Cut the second ribbon into ' + l + ' pieces instead of ' + problem.b.d +
+      ': ' + problem.b.n + '/' + problem.b.d + ' = ' + nb + '/' + l + '.',
+    'Both ribbons are cut the same way now, so ' +
+      (problem.op === '+' ? 'add' : 'subtract') + ' the top numbers and keep ' +
+      l + ' on the bottom.'
+  ];
+  steps.innerHTML = '';
+  lines.forEach((text, i) => {
+    const li = document.createElement('li');
+    li.setAttribute('data-n', String(i + 1));
+    li.textContent = text;
+    steps.appendChild(li);
+  });
+}
+
+/* Equal denominators need no cutting, so treat that as already matched. */
+function autoMatchIfTrivial(){
+  if(problem && problem.a.d === problem.b.d){
+    matched = true;
+    matchedDenominator = problem.a.d;
+  } else {
+    matched = false;
+    matchedDenominator = null;
+  }
+}
+
+function syncCdForm(){
+  const needsMatch = !!problem && problem.a.d !== problem.b.d;
+  cdForm.hidden = !needsMatch;
+  cdInput.disabled = matched;
+  btnMatch.disabled = matched;
+}
+
+/* Checking is only available once the pieces actually match, and only once
+   per attempt — she has to change something before checking again, whether
+   that's a fresh common denominator or a genuinely different answer. */
+function updateCheckAvailability(){
+  btnCheck.disabled = !problem || !matched || solved || awaitingEdit;
+}
+
+function refresh(){
+  const read = readProblem();
+  problem = read.problem;
+  cdInput.value = '';
+  solved = false;
+  awaitingEdit = false;
+  ansN.disabled = false;
+  ansD.disabled = false;
+  autoMatchIfTrivial();
+
+  renderRibbons();
+  steps.hidden = true;
+  syncCdForm();
+  updateCheckAvailability();
+
+  const usable = !!problem;
+  if(read.reason){
+    note.textContent = read.reason;
+    note.className = 'note bad';
+  } else if(usable && problem.a.d === problem.b.d){
+    note.textContent = 'These ribbons are already cut into matching pieces.';
+    note.className = 'note ok';
+  } else {
+    note.textContent = '';
+    note.className = 'note';
+  }
+
+  feedback.textContent = '';
+  feedback.className = 'feedback';
+  hintBox.classList.remove('show');
+  hintBox.textContent = '';
+  mascot.className = 'mascot';
+}
+
+[naEl, daEl, nbEl, dbEl].forEach(el => el.addEventListener('input', refresh));
+opEl.addEventListener('change', refresh);
+document.getElementById('builder').addEventListener('submit', e => e.preventDefault());
+
+/* ---------- the picture controls ---------- */
+cdForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if(!problem || problem.a.d === problem.b.d) return;
+
+  const raw = cdInput.value.trim();
+  if(!/^\d+$/.test(raw) || parseInt(raw, 10) < 1){
+    note.textContent = 'Type a whole number greater than zero.';
+    note.className = 'note bad';
+    return;
+  }
+
+  const candidate = parseInt(raw, 10);
+  const okA = candidate % problem.a.d === 0;
+  const okB = candidate % problem.b.d === 0;
+
+  if(!okA && !okB){
+    note.textContent = 'Neither ' + problem.a.d + ' nor ' + problem.b.d +
+      ' divides evenly into ' + candidate + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(!okA){
+    note.textContent = problem.a.d + ' doesn’t divide evenly into ' + candidate + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(!okB){
+    note.textContent = problem.b.d + ' doesn’t divide evenly into ' + candidate + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(candidate > MAX_CD){
+    note.textContent = 'That’s too many pieces to draw clearly. Try something smaller.';
+    note.className = 'note bad';
+    return;
+  }
+
+  matched = true;
+  matchedDenominator = candidate;
+  renderRibbons();
+  syncCdForm();
+  updateCheckAvailability();
+  mascot.className = 'mascot is-thinking';
+
+  if(solo){                       /* the worded walkthrough is a solo scaffold */
+    buildSteps();
+    steps.hidden = false;
+  }
+
+  note.textContent = candidate === problem.lcd
+    ? 'Nice — ' + candidate + ' works, and it’s the smallest number that does.'
+    : candidate + ' works — both ribbons cut evenly. There’s a smaller common ' +
+      'denominator, though, if you want to try finding it.';
+  note.className = 'note ok';
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  cdInput.value = '';
+  autoMatchIfTrivial();
+  renderRibbons();
+  steps.hidden = true;
+  syncCdForm();
+  updateCheckAvailability();
+  note.textContent = (problem && problem.a.d === problem.b.d)
+    ? 'These ribbons are already cut into matching pieces.'
+    : '';
+  note.className = (problem && problem.a.d === problem.b.d) ? 'note ok' : 'note';
+  mascot.className = 'mascot';
+});
+
+/* ---------- checking her answer ---------- */
+document.getElementById('answer-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if(!problem || !matched || solved || awaitingEdit) return;
+
+  const nRaw = ansN.value.trim(), dRaw = ansD.value.trim();
+  if(!/^\d+$/.test(nRaw) || !/^\d+$/.test(dRaw)){
+    feedback.textContent = 'Type a whole number in each answer box.';
+    feedback.className = 'feedback wrong';
+    return;
+  }
+
+  const n = parseInt(nRaw, 10), d = parseInt(dRaw, 10);
+  if(d === 0){
+    feedback.textContent = 'A denominator can’t be zero.';
+    feedback.className = 'feedback wrong';
+    return;
+  }
+
+  score.total++;
+  const equivalent = (n * problem.answerD === problem.answerN * d);
+  awaitingEdit = true;   /* she has to change something before checking again */
+
+  if(equivalent && d === problem.answerD){
+    let msg = 'Correct! ' + problem.answerN + '/' + problem.answerD +
+      ' is right, and already in simplest form.';
+    if(problem.answerN > problem.answerD){
+      const whole = Math.floor(problem.answerN / problem.answerD);
+      const rem = problem.answerN % problem.answerD;
+      msg += ' That’s more than one whole — you could also write it as ' +
+        whole + (rem ? ' and ' + rem + '/' + problem.answerD : '') + '.';
+    }
+    feedback.textContent = msg;
+    feedback.className = 'feedback correct';
+    mascot.className = 'mascot is-celebrating';
+    score.correct++;
+    score.streak++;
+    solved = true;
+    ansN.disabled = true;
+    ansD.disabled = true;
+  } else if(equivalent){
+    feedback.textContent = 'That is equal to the right answer — now simplify it. ' +
+      'What number goes into both ' + n + ' and ' + d + '?';
+    feedback.className = 'feedback partial';
+    mascot.className = 'mascot is-thinking';
+    score.streak = 0;
+  } else {
+    feedback.textContent = 'Not quite. Press "Cut into matching pieces" and look ' +
+      'at the ribbons again.';
+    feedback.className = 'feedback wrong';
+    mascot.className = 'mascot is-thinking';
+    score.streak = 0;
+  }
+  updateScore();
+  updateCheckAvailability();
+});
+
+/* a genuinely different guess re-opens Check; a solved problem stays closed */
+[ansN, ansD].forEach(el => el.addEventListener('input', () => {
+  if(solved) return;
+  awaitingEdit = false;
+  updateCheckAvailability();
+}));
+
+function updateScore(){
+  document.getElementById('score-correct').textContent = 'Correct: ' + score.correct;
+  document.getElementById('score-streak').textContent = 'Streak: ' + score.streak;
+  document.getElementById('score-total').textContent = 'Attempted: ' + score.total;
+}
+
+/* ---------- solo extras ---------- */
+if(solo){
+  const denomPool = [2,3,4,5,6,8,9,10,12];
+  const randInt = (min,max) => Math.floor(Math.random()*(max-min+1))+min;
+  const pick = arr => arr[randInt(0,arr.length-1)];
+
+  document.getElementById('btn-new').addEventListener('click', () => {
+    let d1, d2;
+    do { d1 = pick(denomPool); d2 = pick(denomPool); } while(d1 === d2);
+    let n1 = randInt(1, d1-1), n2 = randInt(1, d2-1);
+    let op = Math.random() < 0.5 ? '+' : '-';
+
+    if(op === '-'){
+      if(n1*d2 < n2*d1){                    /* keep the result non-negative */
+        const td = d1; d1 = d2; d2 = td;
+        const tn = n1; n1 = n2; n2 = tn;
+      }
+      if(n1*d2 === n2*d1){ op = '+'; }      /* avoid a zero result */
+    }
+
+    naEl.value = n1; daEl.value = d1;
+    nbEl.value = n2; dbEl.value = d2;
+    opEl.value = op;
+    ansN.value = ''; ansD.value = '';
+    refresh();
+  });
+
+  document.getElementById('btn-hint').addEventListener('click', () => {
+    if(!problem) return;
+    hintBox.textContent =
+      'The common denominator for ' + problem.a.d + ' and ' + problem.b.d +
+      ' is ' + problem.lcd + '. Rename both fractions so they each have ' +
+      problem.lcd + ' on the bottom — the top number gets multiplied by the ' +
+      'same amount. Then ' + (problem.op === '+' ? 'add' : 'subtract') +
+      ' just the top numbers.';
+    hintBox.classList.add('show');
+  });
+}
+
+/* ---------- start ---------- */
+if(seeded){
+  naEl.value = seeded.a.n; daEl.value = seeded.a.d;
+  nbEl.value = seeded.b.n; dbEl.value = seeded.b.d;
+  opEl.value = seeded.op;
+} else if(solo && !story){
+  naEl.value = 1; daEl.value = 3;
+  nbEl.value = 1; dbEl.value = 4;
+  opEl.value = '+';
+}
+refresh();
+updateScore();
+</script>
+</body>
+</html>

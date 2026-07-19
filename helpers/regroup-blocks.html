@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Wholes</title>
+<style>
+:root{
+  /* surfaces */
+  --cream:#FAF3E9;
+  --paper:#FFFDF8;
+  --line:#E4D8C4;
+
+  /* structure + text */
+  --plum:#3D2242;
+  --ink:#2A1D2E;
+
+  /* semantic fills — blocks only, never text (see contrast ledger) */
+  --honey:#E7A93F;        /* fraction A */
+  --honey-dim:#F3D9A3;    /* fraction A, muted / hint panels */
+  --sage:#6E9B7A;         /* fraction B */
+  --sage-dim:#CFE3D6;     /* fraction B, muted / secondary buttons */
+  --coral:#E2634F;        /* mismatch / error — never a fraction */
+  --total:#B9A7C4;        /* a combined sum bar (see color contract) */
+
+  /* text-safe variants — use these whenever the color carries words */
+  --sage-text:#47705A;
+  --coral-text:#B23A28;
+
+  /* mascot — deliberately outside the semantic set */
+  --octo:#9B6A93;
+  --octo-dim:#E3CFE0;
+
+  /* type */
+  --font-display: ui-rounded, 'SF Pro Rounded', 'Hiragino Maru Gothic ProN',
+                  'Segoe UI Variable Display', system-ui, sans-serif;
+  --font-body:    system-ui, -apple-system, 'Segoe UI', Roboto,
+                  'Helvetica Neue', sans-serif;
+  --font-mono:    ui-monospace, 'SF Mono', Menlo, 'Cascadia Mono',
+                  'Segoe UI Mono', Consolas, monospace;
+}
+
+*{box-sizing:border-box;}
+
+body{
+  margin:0;
+  background:var(--cream);
+  color:var(--ink);
+  font-family:var(--font-body);
+  font-size:17px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+
+.app{ max-width:760px; margin:0 auto; padding:32px 20px 80px; }
+
+h1{
+  font-family:var(--font-display);
+  font-weight:700;
+  font-size:clamp(28px,5vw,40px);
+  color:var(--plum);
+  margin:6px 0 8px;
+}
+
+.card{
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:18px;
+  padding:26px 24px;
+  margin-bottom:22px;
+  box-shadow:0 2px 0 var(--line);
+}
+
+.card h2{
+  font-family:var(--font-display);
+  font-size:20px;
+  color:var(--plum);
+  margin:0 0 6px;
+}
+
+.card .sub{ font-size:15px; opacity:0.75; margin:0 0 18px; }
+
+/* ---- ribbon model ---- */
+.ribbon-row{ display:flex; align-items:center; gap:14px; margin:14px 0; }
+
+.ribbon-label{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:15px;
+  width:56px;
+  text-align:right;
+  flex-shrink:0;
+}
+
+.ribbon{
+  flex:1;
+  display:flex;
+  height:38px;
+  border-radius:8px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+  background:var(--paper);
+}
+
+.segment{
+  flex:1 1 0;
+  border-right:2px solid var(--plum);
+  transition:background-color 0.4s ease;
+}
+.segment:last-child{ border-right:none; }
+.segment.fill-a{ background:var(--honey); }
+.segment.fill-b{ background:var(--sage); }
+.segment.fill-total{ background:var(--total); }
+.segment.empty{ background:var(--paper); }
+.segment.mismatch{ background:var(--coral); }
+
+/* ---- buttons ---- */
+button{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:16px;
+  border:none;
+  border-radius:10px;
+  padding:13px 20px;
+  min-height:44px;
+  cursor:pointer;
+  transition:transform 0.15s ease, box-shadow 0.15s ease;
+}
+button:active{ transform:translateY(1px); }
+button:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.btn-primary{ background:var(--plum); color:var(--cream); }
+.btn-primary:hover{ box-shadow:0 3px 0 var(--ink); transform:translateY(-1px); }
+.btn-secondary{ background:var(--sage-dim); color:var(--plum); }
+.btn-secondary:hover{ box-shadow:0 3px 0 var(--sage); transform:translateY(-1px); }
+.btn-ghost{ background:transparent; color:var(--plum); text-decoration:underline; padding:13px 6px; }
+
+button[disabled]{ opacity:0.45; cursor:default; }
+button[disabled]:hover{ box-shadow:none; transform:none; }
+
+/* ---- inputs ---- */
+input[type="text"]{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  border:2px solid var(--plum);
+  border-radius:10px;
+  background:var(--paper);
+  color:var(--ink);
+  text-align:center;
+}
+input[type="text"]:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+/* ---- feedback ---- */
+.feedback{ min-height:28px; text-align:center; font-weight:700; font-size:16px; }
+.feedback.correct{ color:var(--sage-text); }
+.feedback.wrong{   color:var(--coral-text); }
+.feedback.partial{ color:var(--plum); }
+
+footer{ text-align:center; font-size:13px; opacity:0.7; margin-top:10px; }
+
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{
+    transition-duration:0.01ms !important;
+    animation-duration:0.01ms !important;
+    animation-iteration-count:1 !important;
+  }
+  button:hover, button:active{ transform:none; }
+}
+
+@media (max-width:480px){
+  .ribbon-label{ width:44px; font-size:14px; }
+}
+
+/* ---- mascot ---- */
+.mascot{ display:block; margin:0 auto 4px; }
+.mascot .octo-eyes-happy{ display:none; }
+.mascot .octo-pupil{ transition:transform 0.3s ease; }
+
+.mascot.is-thinking .octo-pupil{ transform:translate(2px,-3px); }
+
+.mascot.is-celebrating .octo-eyes-open{ display:none; }
+.mascot.is-celebrating .octo-eyes-happy{ display:block; }
+
+.octo-arm{ transition:stroke 0.3s ease; }
+.octo-arm.is-held{ stroke:var(--honey); }
+
+@media (prefers-reduced-motion: no-preference){
+  .mascot.is-celebrating .octo-arms{
+    animation:octo-wiggle 0.5s ease-in-out 2;
+    transform-origin:60px 50px;
+  }
+  @keyframes octo-wiggle{
+    0%,100%{ transform:rotate(0deg); }
+    25%{ transform:rotate(-4deg); }
+    75%{ transform:rotate(4deg); }
+  }
+}
+
+/* ---- unique to this helper ---- */
+header{ text-align:center; margin-bottom:32px; }
+
+header .eyebrow{
+  font-family:var(--font-mono);
+  font-size:12px;
+  letter-spacing:0.14em;
+  text-transform:uppercase;
+  color:var(--sage-text);
+  font-weight:700;
+}
+
+header p{ max-width:510px; margin:0 auto; opacity:0.8; }
+
+.banner{
+  background:var(--honey-dim);
+  border-radius:12px;
+  padding:12px 16px;
+  margin-bottom:22px;
+  font-size:15px;
+  color:var(--ink);
+  text-align:center;
+}
+
+.problem{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:clamp(24px,5vw,34px);
+  font-weight:700;
+  color:var(--plum);
+  text-align:center;
+  margin:4px 0 6px;
+}
+
+.verdict{
+  text-align:center;
+  font-size:16px;
+  font-weight:700;
+  min-height:26px;
+  margin-bottom:18px;
+}
+.verdict.blocked{ color:var(--coral-text); }
+.verdict.ready{ color:var(--sage-text); }
+.verdict.neutral{ color:var(--plum); }
+
+/* the two shelves */
+.shelf{ margin:16px 0; }
+
+.shelf-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  font-size:14px;
+  opacity:0.75;
+  margin-bottom:7px;
+}
+
+.shelf-count{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-weight:700;
+  font-size:15px;
+  opacity:1;
+  color:var(--plum);
+}
+
+.blocks{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  min-height:42px;
+}
+
+.whole{
+  width:76px;
+  height:38px;
+  border:2px solid var(--plum);
+  border-radius:8px;
+  background:var(--honey);
+  flex-shrink:0;
+  transition:opacity 0.35s ease, transform 0.35s ease;
+}
+.whole.leaving{ opacity:0; transform:translateY(14px) scale(0.9); }
+
+.piece-ribbon{
+  display:flex;
+  height:38px;
+  border-radius:8px;
+  overflow:hidden;
+  border:2px solid var(--plum);
+  background:var(--paper);
+  flex:0 0 auto;
+  transition:opacity 0.35s ease, transform 0.35s ease;
+}
+.piece-ribbon.arriving{ opacity:0; transform:translateY(-14px) scale(0.9); }
+
+.piece-ribbon .segment{
+  flex:0 0 auto;
+  width:24px;
+  border-right:2px solid var(--plum);
+}
+
+.empty-note{ font-size:14.5px; opacity:0.6; font-style:italic; }
+
+.value-line{
+  font-family:var(--font-mono);
+  font-variant-numeric:tabular-nums lining-nums;
+  font-size:clamp(22px,4.5vw,30px);
+  font-weight:700;
+  color:var(--plum);
+  text-align:center;
+  margin:20px 0 2px;
+}
+
+.controls{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:16px; }
+
+/* manual setter */
+.setter{
+  border-top:1px solid var(--line);
+  margin-top:24px;
+  padding-top:20px;
+}
+.setter-label{
+  text-align:center;
+  font-size:14px;
+  opacity:0.75;
+  margin-bottom:12px;
+}
+.setter-row{
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  gap:9px;
+  flex-wrap:wrap;
+}
+.whole-input{ width:56px; height:48px; font-size:20px; font-weight:700; align-self:center; }
+.frac-input{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+.frac-input input{ width:56px; height:44px; font-size:19px; font-weight:700; }
+.frac-bar{ width:44px; height:2px; background:var(--plum); }
+.op-sign{
+  font-family:var(--font-mono);
+  font-size:24px;
+  font-weight:700;
+  color:var(--plum);
+  padding-bottom:12px;
+}
+.op-select{
+  font-family:var(--font-mono);
+  font-size:22px;
+  font-weight:700;
+  color:var(--plum);
+  background:var(--paper);
+  border:2px solid var(--plum);
+  border-radius:10px;
+  padding:10px 8px;
+  min-height:44px;
+  cursor:pointer;
+  align-self:center;
+}
+.op-select:focus-visible{ outline:3px solid var(--plum); outline-offset:2px; }
+
+.note{
+  text-align:center;
+  font-size:14.5px;
+  font-weight:700;
+  min-height:22px;
+  margin-top:14px;
+}
+.note.ok{ color:var(--sage-text); }
+.note.bad{ color:var(--coral-text); }
+
+[hidden]{ display:none !important; }
+
+@media (max-width:480px){
+  .whole{ width:58px; }
+  .piece-ribbon .segment{ width:19px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <svg class="mascot" id="mascot" viewBox="0 0 120 110" width="90" height="83"
+         role="img" aria-label="A friendly octopus">
+      <g class="octo-arms" fill="none" stroke="var(--octo)" stroke-width="8" stroke-linecap="round">
+        <path class="octo-arm" data-arm="1" d="M34,62 C28,74 21,82 14,88"/>
+        <path class="octo-arm" data-arm="2" d="M41,64 C36,77 31,85 26,93"/>
+        <path class="octo-arm" data-arm="3" d="M49,66 C46,79 43,88 40,96"/>
+        <path class="octo-arm" data-arm="4" d="M56,66 C55,79 54,89 53,98"/>
+        <path class="octo-arm" data-arm="5" d="M64,66 C65,79 66,89 67,98"/>
+        <path class="octo-arm" data-arm="6" d="M71,66 C74,79 77,88 80,96"/>
+        <path class="octo-arm" data-arm="7" d="M79,64 C84,77 89,85 94,93"/>
+        <path class="octo-arm" data-arm="8" d="M86,62 C92,74 99,82 106,88"/>
+      </g>
+      <ellipse cx="60" cy="40" rx="32" ry="29" fill="var(--octo)"/>
+      <g class="octo-eyes-open">
+        <circle cx="48" cy="36" r="9" fill="var(--paper)"/>
+        <circle cx="72" cy="36" r="9" fill="var(--paper)"/>
+        <circle class="octo-pupil" cx="48" cy="37" r="4" fill="var(--ink)"/>
+        <circle class="octo-pupil" cx="72" cy="37" r="4" fill="var(--ink)"/>
+      </g>
+      <g class="octo-eyes-happy" fill="none" stroke="var(--paper)" stroke-width="4" stroke-linecap="round">
+        <path d="M41,38 Q48,29 55,38"/>
+        <path d="M65,38 Q72,29 79,38"/>
+      </g>
+    </svg>
+    <div class="eyebrow">Trading Wholes</div>
+    <h1>Borrowing With Fractions</h1>
+    <p>You can always trade one whole for a pile of pieces. It looks different
+       and it's worth exactly the same &mdash; which is what makes it safe.</p>
+  </header>
+
+  <div class="banner" id="tutor-banner" hidden>
+    This is the problem from your tutor session.
+  </div>
+
+  <div class="card">
+    <div class="problem" id="problem-text"></div>
+    <div class="verdict" id="verdict" aria-live="polite"></div>
+
+    <div class="shelf">
+      <div class="shelf-head">
+        <span>Whole ribbons</span>
+        <span class="shelf-count" id="count-wholes"></span>
+      </div>
+      <div class="blocks" id="wholes-row" role="img" aria-label=""></div>
+    </div>
+
+    <div class="shelf">
+      <div class="shelf-head">
+        <span>Loose pieces</span>
+        <span class="shelf-count" id="count-pieces"></span>
+      </div>
+      <div class="blocks" id="pieces-row" role="img" aria-label=""></div>
+    </div>
+
+    <div class="value-line" id="value-line"></div>
+
+    <div class="controls">
+      <button class="btn-primary" id="btn-borrow">Borrow one whole</button>
+      <button class="btn-secondary" id="btn-bundle">Bundle back up</button>
+      <button class="btn-secondary" id="btn-reset">Start over</button>
+    </div>
+
+    <div class="note" id="note" aria-live="polite"></div>
+
+    <form class="setter" id="setter">
+      <div class="setter-label">Set your own problem &mdash; both fractions need the same bottom number</div>
+      <div class="setter-row">
+        <input class="whole-input" type="text" id="set-wa" inputmode="numeric" autocomplete="off" aria-label="first whole number">
+        <div class="frac-input">
+          <input type="text" id="set-na" inputmode="numeric" autocomplete="off" aria-label="first numerator">
+          <div class="frac-bar"></div>
+          <input type="text" id="set-da" inputmode="numeric" autocomplete="off" aria-label="first denominator">
+        </div>
+        <select class="op-select" id="set-op" aria-label="add or subtract">
+          <option value="-">&minus;</option>
+          <option value="+">+</option>
+        </select>
+        <input class="whole-input" type="text" id="set-wb" inputmode="numeric" autocomplete="off" aria-label="second whole number">
+        <div class="frac-input">
+          <input type="text" id="set-nb" inputmode="numeric" autocomplete="off" aria-label="second numerator">
+          <div class="frac-bar"></div>
+          <input type="text" id="set-db" inputmode="numeric" autocomplete="off" aria-label="second denominator">
+        </div>
+        <button class="btn-primary" type="submit">Use these</button>
+      </div>
+    </form>
+  </div>
+
+  <footer>Trading never changes the value &mdash; only how it's written.</footer>
+</div>
+
+<script>
+/* ---------- shared math helpers ---------- */
+function gcd(a,b){ return b===0 ? a : gcd(b,a%b); }
+function lcm(a,b){ return (a*b)/gcd(a,b); }
+function simplify(n,d){ const g = gcd(Math.abs(n),Math.abs(d)) || 1; return [n/g, d/g]; }
+
+/* ---------- input behavior ---------- */
+/* Selecting the old value on focus means typing a replacement digit replaces
+   it, instead of silently concatenating into an out-of-range number — the
+   natural way to "change a number" in a box that already has one. */
+function selectOnFocus(el){
+  el.addEventListener('mouseup', (e) => { e.preventDefault(); });
+  el.addEventListener('focus', () => { el.select(); });
+}
+
+/* ---------- limits ---------- */
+const MIN_DEN = 2, MAX_DEN = 12;
+const MAX_WHOLES = 6;      /* more than this and the shelf wraps into a mess */
+const MAX_PIECES = 24;
+
+/* ---------- hash ---------- */
+function parseHash(){
+  const raw = location.hash.replace(/^#/,'');
+  if(!raw) return null;
+  const out = {};
+  raw.split('&').forEach(pair => {
+    if(!pair) return;
+    const i = pair.indexOf('=');
+    if(i < 0){ out[decodeURIComponent(pair)] = true; return; }
+    out[decodeURIComponent(pair.slice(0,i))] = decodeURIComponent(pair.slice(i+1));
+  });
+  return out;
+}
+
+/* accepts "4+1/6", "4 1/6", "4-1/6" (space encodes awkwardly in a URL) */
+function parseMixed(s){
+  if(typeof s !== 'string') return null;
+  const m = s.trim().match(/^(\d+)\s*[+\s-]\s*(\d+)\s*\/\s*(\d+)$/);
+  if(m){
+    const w = parseInt(m[1],10), n = parseInt(m[2],10), d = parseInt(m[3],10);
+    if(d < MIN_DEN || d > MAX_DEN) return null;
+    if(w > MAX_WHOLES || n > MAX_PIECES) return null;
+    return { w:w, n:n, d:d };
+  }
+  const f = s.trim().match(/^(\d+)\s*\/\s*(\d+)$/);
+  if(f){
+    const n = parseInt(f[1],10), d = parseInt(f[2],10);
+    if(d < MIN_DEN || d > MAX_DEN) return null;
+    if(n > MAX_PIECES) return null;
+    return { w:0, n:n, d:d };
+  }
+  return null;
+}
+
+function parseOp(s){
+  if(s === '+' || s === 'plus' || s === 'add') return '+';
+  return '-';
+}
+
+/* ---------- state ---------- */
+/* `start` is the problem as written; `now` is what's on the shelves. */
+let start = { w:4, n:1, d:6 };
+let other = { w:1, n:5, d:6 };
+let op = '-';
+let now = { w:start.w, n:start.n };
+
+const hash = parseHash();
+let isTutorMode = false;
+if(hash){
+  const a = parseMixed(hash.a), b = parseMixed(hash.b);
+  if(a && b && a.d === b.d){
+    start = a; other = b; op = parseOp(hash.op);
+    isTutorMode = true;
+  }
+}
+document.getElementById('tutor-banner').hidden = !isTutorMode;
+
+/* ---------- elements ---------- */
+const problemText = document.getElementById('problem-text');
+const verdict = document.getElementById('verdict');
+const wholesRow = document.getElementById('wholes-row');
+const piecesRow = document.getElementById('pieces-row');
+const countWholes = document.getElementById('count-wholes');
+const countPieces = document.getElementById('count-pieces');
+const valueLine = document.getElementById('value-line');
+const btnBorrow = document.getElementById('btn-borrow');
+const btnBundle = document.getElementById('btn-bundle');
+const note = document.getElementById('note');
+const mascot = document.getElementById('mascot');
+
+/* Screen-reader wording for a piece size. "halfs" and "2ths" are not words. */
+const PIECE_NAMES = {
+  2:['half','halves'], 3:['third','thirds'], 4:['quarter','quarters'],
+  5:['fifth','fifths'], 6:['sixth','sixths'], 7:['seventh','sevenths'],
+  8:['eighth','eighths'], 9:['ninth','ninths'], 10:['tenth','tenths'],
+  11:['eleventh','elevenths'], 12:['twelfth','twelfths']
+};
+function pieceName(d, count){
+  const pair = PIECE_NAMES[d];
+  if(!pair) return count === 1 ? ('1/' + d + ' piece') : ('1/' + d + ' pieces');
+  return count === 1 ? pair[0] : pair[1];
+}
+
+function mixedText(m){
+  if(m.w === 0) return m.n + '/' + m.d;
+  if(m.n === 0) return String(m.w);
+  return m.w + ' ' + m.n + '/' + m.d;
+}
+
+/* ---------- rendering ---------- */
+function renderWholes(){
+  wholesRow.innerHTML = '';
+  for(let i=0;i<now.w;i++){
+    const block = document.createElement('div');
+    block.className = 'whole';
+    block.setAttribute('aria-hidden','true');
+    wholesRow.appendChild(block);
+  }
+  if(now.w === 0){
+    const msg = document.createElement('span');
+    msg.className = 'empty-note';
+    msg.textContent = 'none left';
+    msg.setAttribute('aria-hidden','true');
+    wholesRow.appendChild(msg);
+  }
+  wholesRow.setAttribute('aria-label',
+    now.w === 1 ? '1 whole ribbon' : now.w + ' whole ribbons');
+  countWholes.textContent = now.w;
+}
+
+function renderPieces(){
+  piecesRow.innerHTML = '';
+  const d = start.d;
+  const ribbons = Math.max(1, Math.ceil(now.n / d));
+  let remaining = now.n;
+
+  for(let r=0;r<ribbons;r++){
+    const ribbon = document.createElement('div');
+    ribbon.className = 'piece-ribbon';
+    ribbon.setAttribute('aria-hidden','true');
+    for(let i=0;i<d;i++){
+      const seg = document.createElement('div');
+      seg.className = 'segment ' + (remaining > 0 ? 'fill-a' : 'empty');
+      if(remaining > 0) remaining--;
+      ribbon.appendChild(seg);
+    }
+    piecesRow.appendChild(ribbon);
+  }
+
+  if(now.n === 0){
+    const msg = document.createElement('span');
+    msg.className = 'empty-note';
+    msg.textContent = 'none';
+    msg.setAttribute('aria-hidden','true');
+    piecesRow.appendChild(msg);
+  }
+
+  piecesRow.setAttribute('aria-label', now.n + ' ' + pieceName(d, now.n) + ' shaded');
+  countPieces.textContent = now.n + '/' + d;
+}
+
+function renderVerdict(){
+  const d = start.d;
+  if(op === '-'){
+    if(now.n >= other.n){
+      verdict.textContent = 'You can take ' + other.n + '/' + d +
+        ' away from ' + now.n + '/' + d + ' now.';
+      verdict.className = 'verdict ready';
+    } else {
+      verdict.textContent = 'You can’t take ' + other.n + '/' + d +
+        ' away from ' + now.n + '/' + d + ' yet.';
+      verdict.className = 'verdict blocked';
+    }
+  } else {
+    const combined = now.n + other.n;
+    if(combined >= d){
+      /* not an error — just the moment bundling becomes useful */
+      verdict.textContent = now.n + '/' + d + ' plus ' + other.n + '/' + d +
+        ' is ' + combined + '/' + d + ' — that’s more than one whole.';
+      verdict.className = 'verdict neutral';
+    } else {
+      verdict.textContent = now.n + '/' + d + ' plus ' + other.n + '/' + d +
+        ' fits inside one whole.';
+      verdict.className = 'verdict ready';
+    }
+  }
+}
+
+function render(){
+  problemText.textContent =
+    mixedText(start) + ' ' + (op === '-' ? '−' : '+') + ' ' + mixedText(other);
+
+  renderWholes();
+  renderPieces();
+  renderVerdict();
+
+  const changed = (now.w !== start.w || now.n !== start.n);
+  valueLine.textContent = changed
+    ? mixedText(start) + '  =  ' + mixedText({w:now.w, n:now.n, d:start.d})
+    : mixedText({w:now.w, n:now.n, d:start.d});
+
+  btnBorrow.disabled = (now.w < 1);
+  btnBundle.disabled = (now.n < start.d);
+}
+
+/* ---------- the trade ---------- */
+btnBorrow.addEventListener('click', () => {
+  if(now.w < 1) return;
+
+  const lastBlock = wholesRow.querySelector('.whole:last-of-type');
+  if(lastBlock) lastBlock.classList.add('leaving');
+
+  now.w -= 1;
+  now.n += start.d;
+  render();
+  mascot.className = 'mascot is-thinking';
+
+  const fresh = piecesRow.querySelector('.piece-ribbon');
+  if(fresh){
+    fresh.classList.add('arriving');
+    requestAnimationFrame(() => fresh.classList.remove('arriving'));
+  }
+
+  note.textContent = 'One whole became ' + start.d + '/' + start.d +
+    '. Same amount, written differently.';
+  note.className = 'note ok';
+});
+
+btnBundle.addEventListener('click', () => {
+  if(now.n < start.d) return;
+  now.n -= start.d;
+  now.w += 1;
+  render();
+  mascot.className = 'mascot is-thinking';
+  note.textContent = start.d + '/' + start.d + ' bundled back into one whole.';
+  note.className = 'note ok';
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  now = { w:start.w, n:start.n };
+  render();
+  mascot.className = 'mascot';
+  note.textContent = '';
+  note.className = 'note';
+});
+
+/* ---------- manual setter ---------- */
+const ids = ['set-wa','set-na','set-da','set-wb','set-nb','set-db'];
+const [setWa,setNa,setDa,setWb,setNb,setDb] = ids.map(id => document.getElementById(id));
+const setOp = document.getElementById('set-op');
+[setWa, setNa, setDa, setWb, setNb, setDb].forEach(selectOnFocus);
+
+function fillSetter(){
+  setWa.value = start.w; setNa.value = start.n; setDa.value = start.d;
+  setWb.value = other.w; setNb.value = other.n; setDb.value = other.d;
+  setOp.value = op;
+}
+
+function readWhole(el){
+  const raw = el.value.trim();
+  if(raw === '' || !/^\d+$/.test(raw)) return null;
+  return parseInt(raw, 10);
+}
+
+document.getElementById('setter').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const vals = [setWa,setNa,setDa,setWb,setNb,setDb].map(readWhole);
+  if(vals.some(v => v === null)){
+    note.textContent = 'Type a whole number in every box. Use 0 if there are no wholes.';
+    note.className = 'note bad';
+    return;
+  }
+  const [wa,na,da,wb,nb,db] = vals;
+
+  if(da !== db){
+    note.textContent = 'Both bottom numbers need to match. This helper is about trading wholes — use the ribbons helper first to make the denominators the same.';
+    note.className = 'note bad';
+    return;
+  }
+  if(da < MIN_DEN || da > MAX_DEN){
+    note.textContent = 'Bottom numbers need to be between ' + MIN_DEN + ' and ' + MAX_DEN + '.';
+    note.className = 'note bad';
+    return;
+  }
+  if(wa > MAX_WHOLES || wb > MAX_WHOLES){
+    note.textContent = 'Keep the whole numbers at ' + MAX_WHOLES + ' or less so they fit on the shelf.';
+    note.className = 'note bad';
+    return;
+  }
+  if(na > MAX_PIECES || nb > MAX_PIECES){
+    note.textContent = 'That’s too many loose pieces to draw. Keep them at ' + MAX_PIECES + ' or less.';
+    note.className = 'note bad';
+    return;
+  }
+  if(op === '-' && (wa + na/da) < (wb + nb/db)){
+    note.textContent = 'The first number needs to be the bigger one, or the answer goes below zero.';
+    note.className = 'note bad';
+    return;
+  }
+
+  start = {w:wa, n:na, d:da};
+  other = {w:wb, n:nb, d:db};
+  op = setOp.value === '+' ? '+' : '-';
+  now = { w:start.w, n:start.n };
+
+  note.textContent = '';
+  note.className = 'note';
+  mascot.className = 'mascot';
+  render();
+});
+
+setOp.addEventListener('change', () => { op = setOp.value === '+' ? '+' : '-'; render(); });
+
+/* ---------- start ---------- */
+fillSetter();
+render();
+</script>
+</body>
+</html>

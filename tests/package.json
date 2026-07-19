@@ -1,0 +1,13 @@
+{
+  "name": "fraction-lab-tests",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Playwright browser tests for the helpers/ folder. Dev-only tooling — the helpers themselves stay dependency-free; nothing here ships to Madison.",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.48.0"
+  }
+}
